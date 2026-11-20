@@ -5,7 +5,11 @@ import type {
   SpanAction,
   TextStyle,
 } from "../../session/content";
-import type { MessageContent } from "../../session/events";
+import type {
+  FileThumbnail,
+  MessageContent,
+  MessageFile,
+} from "../../session/events";
 import { parseMrkdwn } from "../../session/mrkdwn";
 import { isObject, optionalString, presentString } from "./shared";
 
@@ -548,10 +552,57 @@ function attachmentPlainText(attachment: unknown): string | undefined {
   return blockText || undefined;
 }
 
-function fileName(file: unknown): string | undefined {
-  return isObject(file)
-    ? (optionalString(file.name) ?? optionalString(file.title))
+const thumbnailWidths = [64, 80, 160, 360, 480, 720, 800, 960, 1024];
+
+function positiveNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
     : undefined;
+}
+
+function fileThumbnails(file: Record<string, any>): FileThumbnail[] {
+  return thumbnailWidths.flatMap((size) => {
+    const url = optionalString(file[`thumb_${size}`]);
+    const width = positiveNumber(file[`thumb_${size}_w`]);
+    const height = positiveNumber(file[`thumb_${size}_h`]);
+
+    return url && width && height ? [{ url, width, height }] : [];
+  });
+}
+
+/** A file object as the details a message keeps; undefined when it has no name or title to show. */
+function messageFile(file: unknown): MessageFile | undefined {
+  if (!isObject(file)) {
+    return undefined;
+  }
+
+  const name = optionalString(file.name);
+  const title = optionalString(file.title);
+
+  if (name === undefined && title === undefined) {
+    return undefined;
+  }
+
+  const isExternal = file.is_external === true;
+
+  return {
+    id: optionalString(file.id),
+    name,
+    title,
+    mimeType: optionalString(file.mimetype),
+    size: positiveNumber(file.size),
+    isExternal,
+    externalUrl: isExternal
+      ? (optionalString(file.external_url) ?? optionalString(file.url_private))
+      : undefined,
+    isUnavailable: file.mode === "tombstone" || file.mode === "hidden_by_limit",
+    isPartial: file.file_access === "check_file_info",
+    permalink: optionalString(file.permalink),
+    privateUrl: optionalString(file.url_private),
+    thumbnails: fileThumbnails(file),
+    width: positiveNumber(file.original_w),
+    height: positiveNumber(file.original_h),
+  };
 }
 
 /** What a message says: its text, plus plain-text stand-ins for its attachments, blocks and files. */
@@ -581,6 +632,6 @@ export function messageContent(message: Record<string, any>): MessageContent {
     text: typeof message.text === "string" ? message.text : "",
     fallbackText: fallbackText || undefined,
     body: body.length > 0 ? body : undefined,
-    files: files.map(fileName).filter((name): name is string => !!name),
+    files: files.flatMap((file) => messageFile(file) ?? []),
   };
 }

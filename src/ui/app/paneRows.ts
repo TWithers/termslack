@@ -5,17 +5,13 @@ import type {
 } from "../../session/content";
 import { emojify } from "../../session/emoji";
 import type { Message, Reaction } from "../../session/events";
+import { fileAction, fileName } from "../../session/messageFiles";
 import { renderMessageBody } from "../../session/messageText";
 import type { WorkspaceSession } from "../../session/workspaceSession";
 import { authorColour, legibleColour } from "../authorColour";
 import { theme } from "../theme";
 import { cellWidth } from "../terminalSafeText";
-import {
-  fileList,
-  messageAuthor,
-  noText,
-  segmentStyle,
-} from "../messageFormat";
+import { messageAuthor, noText, segmentStyle } from "../messageFormat";
 import type { HistoryStatus } from "./useHistory";
 import { type Run, wrapPreformatted, wrapRuns } from "./wrap";
 
@@ -299,23 +295,32 @@ function blockLines(
   }
 }
 
+/** A message's files as labels (`[report.pdf]`), each a run of its own: a button when clicking the file opens something. */
+function fileLabels(message: Message): Run[] {
+  return message.files.map((file) => ({
+    text: `[${fileName(file)}]`.replace(/ /g, "\u00a0"),
+    color: theme.fileText,
+    action: fileAction(file),
+  }));
+}
+
 /**
  * The lines of a message's body: its blocks laid out in order, then its file
- * names and "(edited)" after the last paragraph (or on their own line).
+ * labels and "(edited)" after the last paragraph (or on their own line).
  */
 export function bodyLines(
   message: Message,
   session: WorkspaceSession,
   width: number,
 ): Run[][] {
-  const files = fileList(message);
+  const files = fileLabels(message);
   const shown = renderMessageBody(message, session);
   const blocks: ContentBlock<StyledSegment>[] =
-    shown.length === 0 && !files
+    shown.length === 0 && files.length === 0
       ? [{ kind: "paragraph", inline: [{ kind: "text", text: noText }] }]
       : shown;
   const trailing: Run[] = [
-    ...(files ? [{ text: files, color: theme.fileText }] : []),
+    ...files,
     ...(message.isEdited
       ? [{ text: "(edited)", color: theme.editedText }]
       : []),

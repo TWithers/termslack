@@ -117,6 +117,40 @@ export type Author = {
   botName?: string;
 };
 
+/** A picture Slack made of a file, at a known size in pixels. */
+export type FileThumbnail = {
+  url: string;
+  width: number;
+  height: number;
+};
+
+/** A file shared in a message, as far as Slack described it. At least one of `name` and `title` is set. */
+export type MessageFile = {
+  id?: string;
+  name?: string;
+  title?: string;
+  mimeType?: string;
+  /** In bytes. */
+  size?: number;
+  /** True when the file lives outside Slack (Google Drive, Dropbox, …). */
+  isExternal: boolean;
+  /** Where an outside file lives. */
+  externalUrl?: string;
+  /** Slack marked the file deleted or hidden (`mode` of `tombstone` or `hidden_by_limit`). */
+  isUnavailable: boolean;
+  /** Slack sent only part of the file (`file_access` of `check_file_info`). */
+  isPartial: boolean;
+  /** The file's page in Slack. */
+  permalink?: string;
+  /** Where the file's bytes are, behind Slack's login. */
+  privateUrl?: string;
+  /** Smallest first. */
+  thumbnails: FileThumbnail[];
+  /** The original's size in pixels, for images. */
+  width?: number;
+  height?: number;
+};
+
 /** What a message carries besides its author and place: the parts a view can show. */
 export type MessageContent = {
   /** "" when the message has none (attachment-only, block-only or file-only messages). */
@@ -125,8 +159,8 @@ export type MessageContent = {
   fallbackText?: string;
   /** Structured content from the message's `rich_text` blocks; shown instead of `text` when present. */
   body?: ContentBlock[];
-  /** Names (else titles) of shared files. */
-  files: string[];
+  /** The files shared in the message. */
+  files: MessageFile[];
 };
 
 /** One emoji reaction on a message, as the store keeps it. */
@@ -172,7 +206,7 @@ export type MessageEvent = SlackEventBase &
     text: string;
     fallbackText?: string;
     body?: ContentBlock[];
-    files: string[];
+    files: MessageFile[];
     ts: string;
     threadTs?: string;
     subtype?: string;
@@ -189,7 +223,7 @@ export type MessageEditedEvent = SlackEventBase &
     text: string;
     fallbackText?: string;
     body?: ContentBlock[];
-    files: string[];
+    files: MessageFile[];
     threadTs?: string;
     /** `ts` of the message that was edited. */
     messageTs: string;

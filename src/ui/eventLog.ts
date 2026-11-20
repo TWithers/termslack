@@ -20,6 +20,7 @@ import type {
 } from "../session/events";
 import { type MessageSegment, renderMessageText } from "../session/messageText";
 import { emojify } from "../session/emoji";
+import { fileNamesText } from "../session/messageFiles";
 import {
   conversationLabel,
   conversationTitle,
@@ -29,7 +30,6 @@ import type { WorkspaceSession } from "../session/workspaceSession";
 import type { SocketStatus } from "../slack/socket";
 import {
   type BodyPart,
-  fileList,
   messageAuthor,
   messageBodyParts,
   type NameLookup,
@@ -133,7 +133,7 @@ function snippet(
       .map((segment) => segment.text)
       .join(""),
   );
-  const shown = rendered || fileList(content);
+  const shown = rendered || fileNamesText(content);
 
   if (shown === "") {
     return undefined;

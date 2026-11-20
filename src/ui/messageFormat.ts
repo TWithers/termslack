@@ -1,5 +1,6 @@
 import type { SpanAction, StyledSegment } from "../session/content";
 import type { Author, Bot, Message, MessageContent } from "../session/events";
+import { fileNamesText } from "../session/messageFiles";
 import {
   type MessageSegment,
   type MessageTextLookup,
@@ -144,10 +145,6 @@ export function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-export function fileList(content: MessageContent): string {
-  return content.files.length > 0 ? `[files: ${content.files.join(", ")}]` : "";
-}
-
 /** Collapses whitespace across segments as `oneLine` does for a string. */
 function onOneLine(segments: MessageSegment[]): MessageSegment[] {
   return segments
@@ -178,7 +175,7 @@ export function messageBodyParts(
 ): BodyPart[] {
   const hasText = content.text.trim() !== "";
   const fallback = !hasText && content.fallbackText?.trim();
-  const files = fileList(content);
+  const files = fileNamesText(content);
   const parts: BodyPart[] = [];
 
   if (hasText) {

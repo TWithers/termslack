@@ -5,6 +5,7 @@ import {
   type MessageContent,
 } from "./events";
 import type { ContentBlock, StyledSegment } from "./content";
+import { fileNamesText } from "./messageFiles";
 import { type MessageTextLookup, renderMessageBody } from "./messageText";
 
 /**
@@ -94,7 +95,7 @@ export function plainText(
     return text;
   }
 
-  return content.files.length > 0 ? `[files: ${content.files.join(", ")}]` : "";
+  return fileNamesText(content);
 }
 
 /**

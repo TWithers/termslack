@@ -1,0 +1,29 @@
+import type { MessageContent, MessageFile } from "./events";
+import type { SpanAction } from "./content";
+
+/** What a file is called: its name, else its title. */
+export function fileName(file: MessageFile): string {
+  return file.name ?? file.title ?? "";
+}
+
+/** The names of a message's files, as plain text: `[files: a.png, b.pdf]`; empty when it has none. */
+export function fileNamesText(content: Pick<MessageContent, "files">): string {
+  return content.files.length > 0
+    ? `[files: ${content.files.map(fileName).join(", ")}]`
+    : "";
+}
+
+/**
+ * What clicking a file's label does: open its address, which is its own for a
+ * file stored outside Slack and its Slack page otherwise. A deleted, hidden or
+ * partly described file has no page worth opening, so its label does nothing.
+ */
+export function fileAction(file: MessageFile): SpanAction | undefined {
+  if (file.isUnavailable || file.isPartial) {
+    return undefined;
+  }
+
+  const url = file.isExternal ? file.externalUrl : file.permalink;
+
+  return url === undefined ? undefined : { url };
+}

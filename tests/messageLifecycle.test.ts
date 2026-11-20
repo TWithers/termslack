@@ -300,10 +300,9 @@ test("a file share shows the file names", async () => {
     /egon: @egon uploaded a file: .*\[files: report\.pdf, chart\.png\]$/,
   );
   expect(lastLine()).not.toContain("(file_share)");
-  expect(harness.session.messages(channel)[0]?.files).toEqual([
-    "report.pdf",
-    "chart.png",
-  ]);
+  expect(
+    harness.session.messages(channel)[0]?.files.map((file) => file.name),
+  ).toEqual(["report.pdf", "chart.png"]);
 });
 
 test("a file without a name uses its title, and nothing else needs a placeholder", async () => {

@@ -284,7 +284,7 @@ test("messages with only attachments, blocks or files show the fallback text and
     });
   }
 
-  await app.waitForScreen("[files: Untitled photo]");
+  await app.waitForScreen("[Untitled\u00a0photo]");
 
   expect(app.screen()).toContain("ping @Peter Venkman see the docs");
   expect(app.screen()).toContain("Image: https://example.com/chart.png");
