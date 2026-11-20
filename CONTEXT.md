@@ -14,6 +14,19 @@ _Avoid_: Chat, room
 The one conversation whose messages the message pane shows.
 _Avoid_: Current channel, active chat
 
+### Message content
+
+**File**:
+Something uploaded to Slack and shared in a message: a screenshot, a PDF, a zip, a snippet.
+_Avoid_: Attachment, upload
+
+**Attachment**:
+Slack's older way for apps (and Slack's own link previews) to add a box of text, fields, images and buttons beside a colour bar under a message. Not a file.
+
+**Image**:
+A picture a message carries: a file that is an image, or an image in the message's blocks or attachments (Slack's preview of a pasted image link is one). A plain link to a picture in the message's text is not an image.
+_Avoid_: Picture, photo, media
+
 ### Screen
 
 **Sidebar**:
@@ -38,8 +51,12 @@ Where a message is written, under the message pane or the thread pane.
 _Avoid_: Composer, text field
 
 **Popup**:
-A box drawn over the panes that takes every key until it closes: the help, the quick switcher, search results, the reaction prompt, the channel menu, channel details.
-_Avoid_: Overlay, modal, dialog
+A box drawn over the panes that takes every key until it closes: the help, the quick switcher, search results, the reaction prompt, the channel menu, channel details, the image viewer.
+_Avoid_: Overlay, modal, dialog, popover
+
+**Image viewer**:
+The popup that shows one of the selected message's images as large as the screen allows, and steps between that message's images.
+_Avoid_: Lightbox, preview, gallery
 
 **Channel menu**:
 The popup listing what can be done to the selected channel in the sidebar: mute or unmute, move to a section, channel details, leave. Channels only (public and private), not DMs or headings.
