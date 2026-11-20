@@ -15,6 +15,7 @@ export type PopupKind =
   | "channelMenu"
   | "channelDetails"
   | "search"
+  | "imageViewer"
   | "reaction"
   | "sectionName";
 

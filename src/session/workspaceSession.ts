@@ -1,5 +1,9 @@
 import type { SocketModeClient } from "@slack/socket-mode";
-import { slackClient } from "../slack/client";
+import { slackClient, slackClientOptions } from "../slack/client";
+import {
+  createImageFetcher,
+  type ImageFetcher,
+} from "../slack/imageFetcher";
 import {
   fetchConversation,
   fetchConversationMembers,
@@ -637,6 +641,12 @@ export type WorkspaceSession = {
    * can't be reused.
    */
   start(): Promise<void>;
+  /**
+   * Downloads an image for the image viewer, for showing in `covering` pixels
+   * (see `ImageFetcher`): the bytes, which are kept for the run. Rejects when
+   * they can't be had.
+   */
+  fetchImage: ImageFetcher["fetch"];
   stop(): Promise<void>;
 };
 
@@ -704,6 +714,10 @@ export function createWorkspaceSession(
   let queue: Promise<void> = Promise.resolve();
 
   const client = () => slackClient(userToken);
+  const images = createImageFetcher({
+    token: userToken,
+    apiUrl: slackClientOptions().slackApiUrl,
+  });
   const { pause, wakeAll } = createPauser();
   const listings = createListingHealth({
     changes,
@@ -1558,6 +1572,8 @@ export function createWorkspaceSession(
         // Custom emoji just show as :shortcode:, which is what they'd look like anyway.
       });
     },
+
+    fetchImage: images.fetch,
 
     async stop() {
       stopped = true;

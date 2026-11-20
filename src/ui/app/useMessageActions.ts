@@ -29,8 +29,8 @@ export type MessageActions = {
   prompt?: string;
   /**
    * Handles the keys that act on the selected message of a message list
-   * (`e` edit, `d` delete, `r` react, `y` copy, and the answer to a pending
-   * question).
+   * (`e` edit, `d` delete, `r` react, `y` copy, `v` view image, and the answer
+   * to a pending question).
    * Returns whether the key was used. Other actions on a message are added to
    * this one place.
    */
@@ -63,6 +63,7 @@ export function useMessageActions({
   focusInput,
   focusList,
   startReaction,
+  viewImage,
   copyToClipboard,
   report,
 }: {
@@ -78,6 +79,8 @@ export function useMessageActions({
   focusList(input: InputPane): void;
   /** Opens the emoji prompt for a message (see `useReactionPrompt`). */
   startReaction(message: MessageRef): void;
+  /** Opens the image viewer on a message's first image; does nothing when it has none. */
+  viewImage(message: MessageRef): void;
   /** Puts text on the system clipboard (see `clipboardSequence`). */
   copyToClipboard(text: string): void;
   report(message: string | undefined): void;
@@ -161,10 +164,18 @@ export function useMessageActions({
 
       const ts = selectedTs(pane);
 
-      const is = (action: "edit" | "delete" | "react" | "copy") =>
+      const is = (action: "edit" | "delete" | "react" | "copy" | "view") =>
         pressed(`${pane}.${action}`, input, key);
 
-      if (!(is("edit") || is("delete") || is("react") || is("copy"))) {
+      if (
+        !(
+          is("edit") ||
+          is("delete") ||
+          is("react") ||
+          is("copy") ||
+          is("view")
+        )
+      ) {
         return false;
       }
 
@@ -180,6 +191,8 @@ export function useMessageActions({
         confirmDelete.ask(message, session.modifyProblem(message, "delete"));
       } else if (is("copy")) {
         copy(message);
+      } else if (is("view")) {
+        viewImage(message);
       } else {
         startReact(message);
       }

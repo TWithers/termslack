@@ -4,7 +4,9 @@ import type {
   SearchResult,
   WorkspaceSession,
 } from "../../session/workspaceSession";
+import { defaultCellSize, type CellSize } from "../halfBlocks";
 import type { PopupRegion } from "./hitTest";
+import { imageViewerFrame } from "./ImageViewer";
 import {
   overlayBox,
   overlayInnerHeight,
@@ -19,6 +21,7 @@ import type { SwitcherCandidate } from "./switcherRanking";
 import { useChannelDetails } from "./useChannelDetails";
 import { useChannelMenu } from "./useChannelMenu";
 import { useHelp } from "./useHelp";
+import { useImageViewer } from "./useImageViewer";
 import { useJoinPrompt } from "./useJoinPrompt";
 import { useLeavePrompt } from "./useLeavePrompt";
 import { useReactionPrompt } from "./useReactionPrompt";
@@ -30,11 +33,14 @@ import { useThemePicker } from "./useThemePicker";
 /**
  * Everything that pops up over the panes and takes the keys while it is
  * open: the help screen, the quick switcher, the search, the reaction
- * prompt, the theme picker, the channel menu, the channel details, and the join and leave questions. `handleKey` is where the order
+ * prompt, the theme picker, the channel menu, the channel details, the image
+ * viewer, and the join and leave questions. `handleKey` is where the order
  * between them is decided. The app says what choosing something in the
  * switcher or the search does (`chooseConversation`, `openSearchResult`) and
  * what a joined channel does (`openJoined`); `report` is the status line's
  * message line, `opens` counts conversation opens (see `useJoinPrompt`).
+ * `cellSize` is what a terminal cell measures in pixels, when known, and
+ * `openAddress` opens an image's page in the browser.
  */
 export function usePopups({
   session,
@@ -48,6 +54,8 @@ export function usePopups({
   userSectionOf,
   saveTheme,
   report,
+  cellSize = defaultCellSize,
+  openAddress,
 }: {
   session: WorkspaceSession;
   columns: number;
@@ -62,6 +70,8 @@ export function usePopups({
   userSectionOf(conversationId: string): string | undefined;
   saveTheme(name: string): Promise<void>;
   report(message: string | undefined): void;
+  cellSize?: CellSize;
+  openAddress(address: string | undefined): void;
 }) {
   const reactionPrompt = useReactionPrompt({ session, report });
   const sectionPrompt = useSectionPrompt({ session });
@@ -128,6 +138,14 @@ export function usePopups({
     choose: openSearchResult,
   });
 
+  const imageViewer = useImageViewer({
+    session,
+    columns,
+    rows: bodyHeight,
+    cell: cellSize,
+    openAddress,
+  });
+
   const region = (): PopupRegion | undefined => {
     if (help.isOpen) {
       return {
@@ -179,6 +197,13 @@ export function usePopups({
           hasFilter: true,
           remainingItems: 0,
         }),
+      };
+    }
+
+    if (imageViewer.isOpen) {
+      return {
+        kind: "imageViewer",
+        frame: imageViewerFrame(columns, bodyHeight),
       };
     }
 
@@ -300,6 +325,8 @@ export function usePopups({
         channelDetails.close();
       } else if (search.isOpen) {
         search.close();
+      } else if (imageViewer.isOpen) {
+        imageViewer.close();
       } else if (reactionPrompt.isOpen) {
         reactionPrompt.close();
       } else if (sectionPrompt.isOpen) {
@@ -321,6 +348,7 @@ export function usePopups({
     channelMenu,
     channelDetails,
     search,
+    imageViewer,
     reactionPrompt,
     sectionPrompt,
     joinPrompt,
@@ -340,6 +368,7 @@ export function usePopups({
       channelMenu.isOpen ||
       channelDetails.isOpen ||
       search.isOpen ||
+      imageViewer.isOpen ||
       reactionPrompt.isOpen ||
       sectionPrompt.isOpen,
 
@@ -410,6 +439,11 @@ export function usePopups({
 
       if (search.isOpen) {
         search.onKey(input, key);
+        return true;
+      }
+
+      if (imageViewer.isOpen) {
+        imageViewer.onKey(input, key);
         return true;
       }
 

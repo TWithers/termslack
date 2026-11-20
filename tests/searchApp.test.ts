@@ -329,7 +329,7 @@ test("the help lists / and the search keys", async () => {
     findPopup(app.screen(), "Keyboard shortcuts")?.rows.join("\n"),
   ).toContain("Search messages across the workspace");
 
-  for (let index = 0; index < 8; index++) {
+  for (let index = 0; index < 5; index++) {
     await app.press(keys.pageDown);
   }
 

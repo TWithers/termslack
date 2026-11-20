@@ -7,6 +7,7 @@ import type {
   ConversationMemory,
 } from "../../src/config/state";
 import { App } from "../../src/ui/app/App";
+import type { TerminalGraphics } from "../../src/ui/app/graphics";
 import {
   createMouseReportFilter,
   createMouseSource,
@@ -121,6 +122,8 @@ export async function startAppHarness(
     openUrl?: (url: string) => void;
     /** Puts text on the clipboard. Default: nothing is copied. */
     copyToClipboard?: (text: string) => void;
+    /** What the terminal can do with pictures. Default: nothing is known. */
+    graphics?: TerminalGraphics;
   } = {},
 ): Promise<AppHarness> {
   const {
@@ -156,6 +159,7 @@ export async function startAppHarness(
       saveTheme={options.saveTheme}
       openUrl={options.openUrl ?? (() => {})}
       copyToClipboard={options.copyToClipboard ?? (() => {})}
+      graphics={options.graphics}
     />,
   );
   let size = { columns, rows };

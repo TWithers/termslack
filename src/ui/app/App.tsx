@@ -100,6 +100,7 @@ import {
   paneKeyHints,
   resolveFocus,
 } from "./focus";
+import type { TerminalGraphics } from "./graphics";
 import { useInputKeys } from "./useInputKeys";
 import { type Notice, useNotice } from "./notice";
 import { useThreadPane } from "./useThreadPane";
@@ -134,6 +135,8 @@ export type AppProps = {
   openUrl?: (url: string) => void;
   /** Puts a message's text on the system clipboard. Default: writes the OSC 52 sequence to the terminal. */
   copyToClipboard?: (text: string) => void;
+  /** What the terminal can do with pictures. Default: the image viewer draws half-blocks for cells of 1:2. */
+  graphics?: TerminalGraphics;
 };
 
 const unsupportedActionText = "This action isn't currently supported";
@@ -218,6 +221,7 @@ export function App({
   notificationActions,
   openUrl = openBrowser,
   copyToClipboard,
+  graphics,
 }: AppProps) {
   const { exit } = useApp();
   const { stdout } = useStdout();
@@ -289,6 +293,18 @@ export function App({
     return current.sections.find((section) => section.id === id)?.name;
   }
 
+  /** Opens a web address in the browser, or says in the status line that this one can't be. */
+  function openAddress(address: string | undefined) {
+    const url = address && linkableUrl(address);
+
+    if (!url) {
+      showStatus(unsupportedActionText);
+      return;
+    }
+
+    openUrl(url);
+  }
+
   const popups = usePopups({
     session,
     columns,
@@ -301,6 +317,8 @@ export function App({
     userSectionOf,
     saveTheme,
     report: showStatus,
+    cellSize: graphics?.cellSize,
+    openAddress,
   });
   const { bodyHeight, help, switcher, themePicker, search, reactionPrompt } =
     popups;
@@ -390,6 +408,8 @@ export function App({
     focusInput: requestFocus,
     focusList: (input) => requestFocus(listFor(input)),
     startReaction: reactionPrompt.open,
+    viewImage: ({ conversationId, ts }) =>
+      popups.imageViewer.open(conversationId, ts),
     copyToClipboard:
       copyToClipboard ??
       ((text) => void stdout.write(clipboardSequence(text))),
@@ -779,15 +799,13 @@ export function App({
     requestFocus,
     openConversation,
     openThreadOf,
-    pressButton(action) {
-      const url = action.url && linkableUrl(action.url);
-
-      if (!url) {
-        showStatus(unsupportedActionText);
+    pressButton(action, ts) {
+      if (action.image !== undefined && openId !== undefined) {
+        popups.imageViewer.open(openId, ts, action.image);
         return;
       }
 
-      openUrl(url);
+      openAddress(action.url);
     },
   });
   const hoveredId = hoveredLine && lineKey(hoveredLine);
@@ -1156,6 +1174,7 @@ export function App({
           lookup={session}
           columns={columns}
           height={bodyHeight}
+          cellSize={graphics?.cellSize}
         />
       </Box>
     </Box>

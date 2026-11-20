@@ -80,8 +80,8 @@ export function useMouse({
   requestFocus(focus: Focus): void;
   openConversation(id: string, options: { remember: boolean }): void;
   openThreadOf(ts: string): void;
-  /** Does what an interactive element's label in a message (`[View task]`) does when clicked. */
-  pressButton(action: SpanAction): void;
+  /** Does what an interactive element's label in the message `ts` (`[View task]`) does when clicked. */
+  pressButton(action: SpanAction, ts: string): void;
 }): {
   hoveredLine: SidebarLine | undefined;
   hoveredButton: PaneHoveredButton | undefined;
@@ -213,7 +213,7 @@ export function useMouse({
     const button = buttonAt(clicked, rowColumn(column));
 
     if (button) {
-      pressButton(button.action);
+      pressButton(button.action, clicked.messageTs);
       return;
     }
 

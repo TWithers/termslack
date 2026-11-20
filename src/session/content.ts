@@ -16,11 +16,12 @@ export type TextStyle = {
 export type Span = { markup: string; style?: TextStyle; action?: SpanAction };
 
 /**
- * What clicking an interactive element's label (`[View task]`) does: open
- * `url` when the element has one. Without one it would send an action to the
- * app that posted it, which termslack can't do.
+ * What clicking an interactive element's label (`[View task]`) does: show the
+ * image `image` of the message in the image viewer, else open `url` when the
+ * element has one. Without either it would send an action to the app that
+ * posted it, which termslack can't do.
  */
-export type SpanAction = { url?: string };
+export type SpanAction = { url?: string; image?: string };
 
 /** A resolved inline piece: a message segment with the style it was written in, and the action of the element it labels. */
 export type StyledSegment = MessageSegment & {

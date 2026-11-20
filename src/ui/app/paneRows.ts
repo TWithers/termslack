@@ -5,7 +5,11 @@ import type {
 } from "../../session/content";
 import { emojify } from "../../session/emoji";
 import type { Message, Reaction } from "../../session/events";
-import { fileAction, fileName } from "../../session/messageFiles";
+import {
+  fileAction,
+  fileName,
+  isImageFile,
+} from "../../session/messageFiles";
 import { renderMessageBody } from "../../session/messageText";
 import type { WorkspaceSession } from "../../session/workspaceSession";
 import { authorColour, legibleColour } from "../authorColour";
@@ -295,13 +299,20 @@ function blockLines(
   }
 }
 
-/** A message's files as labels (`[report.pdf]`), each a run of its own: a button when clicking the file opens something. */
+/** A message's files as labels (`[report.pdf]`, `[▣ chart.png]` for an image), each a run of its own: a button when clicking the file shows or opens something. */
 function fileLabels(message: Message): Run[] {
-  return message.files.map((file) => ({
-    text: `[${fileName(file)}]`.replace(/ /g, "\u00a0"),
-    color: theme.fileText,
-    action: fileAction(file),
-  }));
+  return message.files.map((file) => {
+    const isImage = isImageFile(file);
+
+    return {
+      text: `[${isImage ? "▣ " : ""}${fileName(file)}]`.replace(
+        / /g,
+        "\u00a0",
+      ),
+      color: theme.fileText,
+      action: isImage ? { image: file.id } : fileAction(file),
+    };
+  });
 }
 
 /**

@@ -27,3 +27,13 @@ export function fileAction(file: MessageFile): SpanAction | undefined {
 
   return url === undefined ? undefined : { url };
 }
+
+/** Whether a file is an image the viewer can show: Slack made thumbnails of it, and it isn't deleted, hidden or partly described. */
+export function isImageFile(file: MessageFile): boolean {
+  return (
+    file.id !== undefined &&
+    file.thumbnails.length > 0 &&
+    !file.isUnavailable &&
+    !file.isPartial
+  );
+}

@@ -12,6 +12,7 @@ export const shortcutGroups = [
   { id: "themes", title: "Theme picker" },
   { id: "menu", title: "Channel menu" },
   { id: "search", title: "Message search" },
+  { id: "imageViewer", title: "Image viewer" },
   { id: "overlay", title: "Overlays" },
 ] as const;
 
@@ -164,6 +165,12 @@ const listKeys = <Group extends "messages" | "thread">(
       group,
       keys: ["y"],
       description: "Copy the selected message's text to the clipboard",
+    },
+    {
+      id: `${group}.view`,
+      group,
+      keys: ["v"],
+      description: "View the selected message's first image",
     },
     {
       id: `${group}.write`,
@@ -576,6 +583,30 @@ export const shortcuts = [
     description: "Move by a page of results (Esc closes; the query is kept)",
   },
 
+  {
+    id: "imageViewer.previous",
+    group: "imageViewer",
+    keys: ["left", "h"],
+    description: "Show the message's previous image (stops at the first)",
+  },
+  {
+    id: "imageViewer.next",
+    group: "imageViewer",
+    keys: ["right", "l"],
+    description: "Show the message's next image (stops at the last)",
+  },
+  {
+    id: "imageViewer.browser",
+    group: "imageViewer",
+    keys: ["o"],
+    description: "Open the image's Slack page in the browser",
+  },
+  {
+    id: "imageViewer.close",
+    group: "imageViewer",
+    keys: ["esc"],
+    description: "Close the viewer (a click outside it does too)",
+  },
   {
     id: "overlay.close",
     group: "overlay",

@@ -43,6 +43,7 @@ On macOS the binaries are unsigned. Allow a browser download in System Settings,
 | `r`               | React to a message                      |
 | `e` / `d`         | Edit / delete your message              |
 | `y`               | Copy a message's text                   |
+| `v`               | View a message's first image            |
 | `m`               | Channel menu (mute, details, move)      |
 | `M`               | Hide or show muted channels             |
 | `T`               | Change theme                            |

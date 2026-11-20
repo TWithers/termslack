@@ -1,0 +1,134 @@
+import { useEffect, useState } from "react";
+import type { MessageImage } from "../../session/messageImages";
+import { messageImages } from "../../session/messageImages";
+import type { WorkspaceSession } from "../../session/workspaceSession";
+import { decodePicture, type CellSize, type Picture } from "../halfBlocks";
+import { imageViewerInner } from "./ImageViewer";
+import { pressed, type KeyPress } from "./shortcuts";
+
+type Viewing = {
+  conversationId: string;
+  ts: string;
+  /** The image showing; kept so the viewer still has its name if the message changes under it. */
+  image: MessageImage;
+};
+
+/** How the image showing is getting on: a picture, or a failure; neither while it loads. */
+type Loaded = { key: string; picture?: Picture; failed?: true };
+
+const viewingKey = ({ conversationId, ts, image }: Viewing) =>
+  `${conversationId}:${ts}:${image.id}`;
+
+/**
+ * The image viewer: a popup showing one picture of a message, with the
+ * others a key away. It looks the message's images up again on every render
+ * (`messageImages`) and downloads the one showing when it opens or steps to
+ * it; a resize redraws the picture it has. `cell` is the cell size in
+ * pixels, which decides how much of the picture a download must cover.
+ * `openAddress` opens the image's page in the browser, as `o` does.
+ */
+export function useImageViewer({
+  session,
+  columns,
+  rows,
+  cell,
+  openAddress,
+}: {
+  session: WorkspaceSession;
+  columns: number;
+  rows: number;
+  cell: CellSize;
+  openAddress(address: string | undefined): void;
+}) {
+  const [viewing, setViewing] = useState<Viewing>();
+  const [loaded, setLoaded] = useState<Loaded>();
+  const key = viewing && viewingKey(viewing);
+  const images = viewing
+    ? messageImages(
+        session.message(viewing.conversationId, viewing.ts) ?? { files: [] },
+      )
+    : [];
+  const index = viewing
+    ? images.findIndex(({ id }) => id === viewing.image.id)
+    : -1;
+
+  useEffect(() => {
+    if (!viewing || key === undefined) {
+      return;
+    }
+
+    let current = true;
+    const inner = imageViewerInner(columns, rows);
+    const covering = {
+      width: inner.cols * cell.width,
+      height: inner.rows * cell.height,
+    };
+
+    session
+      .fetchImage(viewing.image.source, covering)
+      .then(decodePicture)
+      .then(
+        (picture) => current && setLoaded({ key, picture }),
+        () => current && setLoaded({ key, failed: true }),
+      );
+
+    return () => {
+      current = false;
+    };
+  }, [key]);
+
+  function close() {
+    setViewing(undefined);
+    setLoaded(undefined);
+  }
+
+  function stepTo(next: number) {
+    const image = images[next];
+
+    if (viewing && image) {
+      setViewing({ ...viewing, image });
+    }
+  }
+
+  const here = loaded?.key === key ? loaded : undefined;
+
+  return {
+    isOpen: viewing !== undefined,
+    /** The image showing. */
+    image: viewing?.image,
+    /** Where it is among the message's images, from 1, and how many there are. */
+    position: Math.max(0, index) + 1,
+    count: Math.max(1, images.length),
+    picture: here?.picture,
+    failed: here?.failed === true,
+    /** Opens the viewer on an image of a message, the first one without `imageId`; does nothing when there is none. */
+    open(conversationId: string, ts: string, imageId?: string) {
+      const found = messageImages(
+        session.message(conversationId, ts) ?? { files: [] },
+      );
+      const image =
+        imageId === undefined
+          ? found[0]
+          : found.find(({ id }) => id === imageId);
+
+      if (image) {
+        setViewing({ conversationId, ts, image });
+      }
+    },
+    close,
+    /** Handles a key while the viewer is open. */
+    onKey(input: string, key: KeyPress) {
+      if (pressed("imageViewer.close", input, key)) {
+        close();
+      } else if (pressed("imageViewer.previous", input, key)) {
+        stepTo(Math.max(0, index - 1));
+      } else if (pressed("imageViewer.next", input, key)) {
+        stepTo(Math.min(images.length - 1, index + 1));
+      } else if (pressed("imageViewer.browser", input, key)) {
+        openAddress(viewing?.image.address);
+      }
+    },
+  };
+}
+
+export type ImageViewerPopup = ReturnType<typeof useImageViewer>;

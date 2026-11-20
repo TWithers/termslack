@@ -11,9 +11,23 @@ type ApiAnswer = Record<string, unknown> | Response;
 /** A plain object is sent as the JSON body; a `Response` is sent as it is (to fake a transport failure, say). */
 type ApiHandler = (call: ApiCall) => ApiAnswer | Promise<ApiAnswer>;
 
+/** A request for a file's bytes (not a Web API call) as fake Slack saw it. */
+export type FileRequest = {
+  /** The path asked for, e.g. `/files/a.png`. */
+  path: string;
+  /** The `Authorization` header sent, if any. */
+  authorization?: string;
+};
+
 export type FakeSlack = {
   /** Pass to TERMSLACK_SLACK_API_URL. */
   apiUrl: string;
+  /** Every request for a served file, in order. */
+  fileRequests: FileRequest[];
+  /** The address fake Slack serves `path` at (for `url_private` and thumbnails). */
+  fileUrl(path: string): string;
+  /** Serves `answer` at `path` (under `/files/`): bytes, or a function that makes the response itself (an error, a redirect). */
+  serveFile(path: string, answer: FileAnswer): void;
   /** Every Web API call received, in order. */
   calls: ApiCall[];
   /** Every message clients sent over the socket (acks), parsed. */
@@ -38,6 +52,15 @@ export type FakeSlack = {
   stop(): Promise<void>;
 };
 
+/** What a served file answers: bytes are sent as they are; a function makes the response itself (an error, a redirect, a slow body). */
+type FileAnswer = Uint8Array | (() => Response);
+
+function fileResponse(answer: FileAnswer): Response {
+  return typeof answer === "function"
+    ? answer()
+    : new Response(Buffer.from(answer));
+}
+
 async function readParams(request: Request): Promise<Record<string, unknown>> {
   const body = await request.text();
 
@@ -61,6 +84,8 @@ export function startFakeSlack(): FakeSlack {
   const calls: ApiCall[] = [];
   const socketMessages: Record<string, any>[] = [];
   const sockets: ServerWebSocket<unknown>[] = [];
+  const fileRequests: FileRequest[] = [];
+  const served = new Map<string, FileAnswer>();
 
   let scopes: string[] | undefined;
 
@@ -77,6 +102,21 @@ export function startFakeSlack(): FakeSlack {
         return server.upgrade(request)
           ? undefined
           : new Response("Upgrade failed", { status: 400 });
+      }
+
+      if (url.pathname.startsWith("/files/")) {
+        fileRequests.push({
+          path: url.pathname,
+          authorization: request.headers.get("authorization") ?? undefined,
+        });
+
+        const answer = served.get(url.pathname);
+
+        if (answer === undefined) {
+          return new Response("Not found", { status: 404 });
+        }
+
+        return fileResponse(answer);
       }
 
       const params = await readParams(request);
@@ -197,6 +237,9 @@ export function startFakeSlack(): FakeSlack {
 
   return {
     apiUrl: `http://127.0.0.1:${server.port}/api/`,
+    fileRequests,
+    fileUrl: (path) => `http://127.0.0.1:${server.port}${path}`,
+    serveFile: (path, answer) => served.set(path, answer),
     calls,
     socketMessages,
     grantScopes: (granted) => {

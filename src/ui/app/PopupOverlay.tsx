@@ -1,6 +1,7 @@
 import { channelDetailsKeyHints } from "./ChannelDetails";
 import { channelMenuKeyHints } from "./ChannelMenu";
 import { helpKeyHints } from "./Help";
+import { ImageViewer } from "./ImageViewer";
 import { Overlay } from "./Overlay";
 import { promptFrame } from "./PromptPopup";
 import { ReactionPrompt } from "./ReactionPrompt";
@@ -9,6 +10,7 @@ import { searchKeyHints, searchResultHeight } from "./SearchResults";
 import { switcherKeyHints } from "./Switcher";
 import { themeKeyHints } from "./ThemePicker";
 import type { EmojiLookup } from "../../session/emoji";
+import type { CellSize } from "../halfBlocks";
 import type { Popups } from "./usePopups";
 
 /** The help screen, the switcher, the theme picker or the search, whichever is open, over the panes; nothing when none is. */
@@ -20,17 +22,20 @@ export function PopupOverlay({
     channelMenu,
     channelDetails,
     search,
+    imageViewer,
     reactionPrompt,
     sectionPrompt,
   },
   lookup,
   columns,
   height,
+  cellSize,
 }: {
   popups: Popups;
   lookup: EmojiLookup;
   columns: number;
   height: number;
+  cellSize?: CellSize;
 }) {
   if (help.isOpen) {
     return (
@@ -122,6 +127,17 @@ export function PopupOverlay({
         message={search.message}
         areaWidth={columns}
         areaHeight={height}
+      />
+    );
+  }
+
+  if (imageViewer.isOpen) {
+    return (
+      <ImageViewer
+        viewer={imageViewer}
+        columns={columns}
+        height={height}
+        cell={cellSize}
       />
     );
   }
