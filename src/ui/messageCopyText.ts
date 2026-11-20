@@ -42,9 +42,10 @@ function blockText(block: ContentBlock<StyledSegment>): string[] {
     case "code":
     case "header":
     case "context":
-    case "image":
     case "actions":
       return lineOf(block.inline);
+    case "image":
+      return [];
     case "divider":
       return [""];
     case "list":

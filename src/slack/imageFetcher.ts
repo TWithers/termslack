@@ -1,16 +1,23 @@
 import type { FileThumbnail } from "../session/events";
 
-/** Where an image's bytes come from. An uploaded Slack file has Slack's own thumbnails and original. */
-export type ImageSource = {
-  kind: "slackFile";
-  /** Smallest first. */
-  thumbnails: FileThumbnail[];
-  /** The original, behind Slack's login. */
-  originalUrl?: string;
-  mimeType?: string;
-  /** The original's size in bytes. */
-  size?: number;
-};
+/**
+ * Where an image's bytes come from. An uploaded Slack file has Slack's own
+ * thumbnails and original. An outside image (an app's Block Kit image, a link
+ * preview's picture) has only its address, fetched as it is given and never
+ * with the user's token.
+ */
+export type ImageSource =
+  | {
+      kind: "slackFile";
+      /** Smallest first. */
+      thumbnails: FileThumbnail[];
+      /** The original, behind Slack's login. */
+      originalUrl?: string;
+      mimeType?: string;
+      /** The original's size in bytes. */
+      size?: number;
+    }
+  | { kind: "outside"; url: string };
 
 /** A size in pixels. */
 export type PixelSize = { width: number; height: number };
@@ -43,6 +50,10 @@ export function chooseDownload(
   source: ImageSource,
   covering: PixelSize,
 ): string | undefined {
+  if (source.kind === "outside") {
+    return source.url;
+  }
+
   const fitting = source.thumbnails.find((thumbnail) =>
     covers(thumbnail, covering),
   );
@@ -61,8 +72,17 @@ export function chooseDownload(
     : source.thumbnails.at(-1)?.url ?? source.originalUrl;
 }
 
-/** Whether Slack's token may be sent to `url`: Slack's own hosts over https, and the configured API address's host over its own scheme. */
+/**
+ * Whether Slack's token may be sent to `url`: Slack's own hosts over https,
+ * and the configured API address's host over its own scheme. Never to a Web
+ * API path (`/api/…`), on any host: an image address must not be able to make
+ * a call as the user.
+ */
 export function tokenGoesTo(url: URL, apiUrl?: string): boolean {
+  if (url.pathname.startsWith("/api/")) {
+    return false;
+  }
+
   if (apiUrl !== undefined) {
     const api = new URL(apiUrl);
 
@@ -133,9 +153,11 @@ async function readLimited(response: Response): Promise<Uint8Array> {
 
 /**
  * Downloads images for the viewer. The user's `token` goes only to the hosts
- * `tokenGoesTo` allows: redirects are followed by hand and the token is left
- * off any hop to another host. The last 20 images opened are kept in memory
- * (by address), and two requests for one address share a download.
+ * `tokenGoesTo` allows, and only for Slack files: redirects are followed by
+ * hand and the token is left off any hop to another host. An outside image
+ * never gets the token, on any hop, even one that leads to a Slack host. The
+ * last 20 images opened are kept in memory (by address), and two requests for
+ * one address share a download.
  */
 export function createImageFetcher({
   token,
@@ -151,7 +173,10 @@ export function createImageFetcher({
 }): ImageFetcher {
   const kept = new Map<string, Promise<Uint8Array>>();
 
-  async function download(address: string): Promise<Uint8Array> {
+  async function download(
+    address: string,
+    mayCarryToken: boolean,
+  ): Promise<Uint8Array> {
     let url = new URL(address);
 
     for (let hops = 0; hops <= maxRedirects; hops++) {
@@ -162,9 +187,10 @@ export function createImageFetcher({
       const response = await fetchImpl(url, {
         redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
-        headers: tokenGoesTo(url, apiUrl)
-          ? { Authorization: `Bearer ${token}` }
-          : {},
+        headers:
+          mayCarryToken && tokenGoesTo(url, apiUrl)
+            ? { Authorization: `Bearer ${token}` }
+            : {},
       });
       const location = response.headers.get("location");
 
@@ -193,18 +219,19 @@ export function createImageFetcher({
         return Promise.reject(new Error("There is nothing to download."));
       }
 
-      const held = kept.get(address);
+      const key = `${source.kind}:${address}`;
+      const held = kept.get(key);
 
       if (held) {
-        kept.delete(address);
-        kept.set(address, held);
+        kept.delete(key);
+        kept.set(key, held);
         return held;
       }
 
-      const started = download(address);
+      const started = download(address, source.kind === "slackFile");
 
-      kept.set(address, started);
-      started.catch(() => kept.delete(address));
+      kept.set(key, started);
+      started.catch(() => kept.delete(key));
 
       if (kept.size > keptImages) {
         kept.delete(kept.keys().next().value!);

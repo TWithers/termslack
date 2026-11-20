@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ContentBlock, StyledSegment } from "../src/session/content";
 import { renderMessageBody } from "../src/session/messageText";
+import { plainText } from "../src/session/notifications";
 import { messageContent } from "../src/slack/convert/blocks";
 import { loadPayload } from "./support/fixtures";
 
@@ -24,6 +25,11 @@ function lines(block: Block): string[] {
       return [plain(block.inline)];
   }
 }
+
+const imagesOf = (raw: Raw) =>
+  (attachmentOf(raw) as Extract<Block, { kind: "attachment" }>).blocks.filter(
+    (block) => block.kind === "image",
+  );
 
 const shownLines = (raw: Raw) =>
   renderMessageBody(messageContent(raw), {}).flatMap(lines);
@@ -52,7 +58,11 @@ describe("legacy attachments", () => {
             { title: "Notes", value: "Long value", short: false },
           ],
           image_url: "https://example.com/chart.png",
+          image_width: 800,
+          image_height: 600,
           thumb_url: "https://example.com/thumb.png",
+          thumb_width: 100,
+          thumb_height: 75,
           footer: "Slack API",
           ts: 123456789,
         },
@@ -72,6 +82,57 @@ describe("legacy attachments", () => {
       "Thumbnail: https://example.com/thumb.png",
       "Slack API · 1973-11-29 21:33 UTC",
     ]);
+  });
+
+  test("an attachment's image and thumbnail are image references named Image and Thumbnail", () => {
+    expect(
+      imagesOf({
+        attachments: [
+          {
+            fallback: "f",
+            image_url: "https://example.com/chart.png",
+            image_width: 800,
+            image_height: 600,
+            thumb_url: "https://example.com/thumb.png",
+          },
+        ],
+      }),
+    ).toMatchObject([
+      {
+        kind: "image",
+        name: "Image",
+        address: "https://example.com/chart.png",
+        width: 800,
+        height: 600,
+      },
+      { kind: "image", name: "Thumbnail", address: "https://example.com/thumb.png" },
+    ]);
+  });
+
+  test("images keep their plain-text forms for notifications and the event log", () => {
+    expect(
+      plainText(
+        messageContent({
+          blocks: [
+            {
+              type: "image",
+              image_url: "https://example.com/i.png",
+              alt_text: "A cat",
+            },
+          ],
+          attachments: [
+            {
+              fallback: "f",
+              image_url: "https://example.com/chart.png",
+              thumb_url: "https://example.com/thumb.png",
+            },
+          ],
+        }),
+        {},
+      ),
+    ).toBe(
+      "A cat Image: https://example.com/chart.png Thumbnail: https://example.com/thumb.png",
+    );
   });
 
   test("the title is a link when the attachment has a title link, and mrkdwn applies", () => {

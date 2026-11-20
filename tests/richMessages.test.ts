@@ -213,7 +213,7 @@ test("Block Kit blocks show headers, sections with fields, context, dividers, im
   expect(lines[2]).toMatch(/^Env:\s+Region:$/);
   expect(lines[3]).toMatch(/^production\s+eu-west$/);
   expect(lines[4]).toBe("─".repeat(30));
-  expect(lines[5]).toBe("Graph (https://example.com/graph.png)");
+  expect(lines[5]).toBe("[▣\u00a0Graph]");
   expect(lines[6]).toBe("took 3 minutes");
   expect(lines[7]).toBe("[Approve] [Deny]");
   expect(app.screen()).not.toContain("(summary)");

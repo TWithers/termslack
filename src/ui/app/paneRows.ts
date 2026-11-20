@@ -230,8 +230,9 @@ function blockLines(
       );
     case "header":
     case "actions":
-    case "image":
       return wrapRuns(inlineRuns(block.inline, you, compact), width);
+    case "image":
+      return wrapRuns([imageLabel(block.name, block.address)], width);
     case "context":
       return wrapRuns(
         inlineRuns(block.inline, you, compact).map((run) => ({
@@ -297,6 +298,15 @@ function blockLines(
         );
       });
   }
+}
+
+/** An image of a block or attachment as a label that opens the viewer on it, in the file colour. */
+function imageLabel(name: string, address: string): Run {
+  return {
+    text: `[▣ ${name}]`.replace(/ /g, "\u00a0"),
+    color: theme.fileText,
+    action: { image: address },
+  };
 }
 
 /** A message's files as labels (`[report.pdf]`, `[▣ chart.png]` for an image), each a run of its own: a button when clicking the file shows or opens something. */

@@ -182,6 +182,19 @@ function link(url: string, label?: string): string {
   return label ? `<${safe}|${escapeMarkup(label)}>` : `<${safe}>`;
 }
 
+const imageFallbackName = "Image";
+
+/** `{ width, height }` when both are positive numbers, else nothing. */
+function pixelSize(
+  width: unknown,
+  height: unknown,
+): { width?: number; height?: number } {
+  const w = positiveNumber(width);
+  const h = positiveNumber(height);
+
+  return w && h ? { width: w, height: h } : {};
+}
+
 /** A Block Kit text object as display blocks: `mrkdwn` is formatted, `plain_text` is taken as typed. */
 function textBlocks(value: unknown): ContentBlock[] {
   if (!isObject(value) || !filled(value.text)) {
@@ -362,13 +375,22 @@ function layoutBlocks(block: Record<string, any>): ContentBlock[] {
         (isObject(block.title) && filled(block.title.text)
           ? block.title.text
           : "");
-      const inline: Span[] = filled(block.image_url)
-        ? [{ markup: link(block.image_url, alt || undefined) }]
-        : alt
-          ? [{ markup: escapeMarkup(alt) }]
-          : [];
 
-      return inline.length > 0 ? [{ kind: "image", inline }] : [];
+      if (filled(block.image_url)) {
+        return [
+          {
+            kind: "image",
+            inline: [{ markup: link(block.image_url, alt || undefined) }],
+            name: alt || imageFallbackName,
+            address: block.image_url,
+            ...pixelSize(block.image_width, block.image_height),
+          },
+        ];
+      }
+
+      return alt
+        ? [{ kind: "paragraph", inline: [{ markup: escapeMarkup(alt) }] }]
+        : [];
     }
     case "actions": {
       const inline = spacedSpans(arrayOf(block.elements).map(labelSpan));
@@ -480,12 +502,20 @@ function attachmentBlock(attachment: unknown): ContentBlock | undefined {
     .filter((field): field is ContentField => field !== undefined);
   const images: ContentBlock[] = (
     [
-      ["Image", attachment.image_url],
-      ["Thumbnail", attachment.thumb_url],
+      ["Image", attachment.image_url, attachment.image_width, attachment.image_height],
+      ["Thumbnail", attachment.thumb_url, attachment.thumb_width, attachment.thumb_height],
     ] as const
-  ).flatMap(([label, url]): ContentBlock[] =>
+  ).flatMap(([name, url, width, height]): ContentBlock[] =>
     filled(url)
-      ? [{ kind: "image", inline: [{ markup: `${label}: ${link(url)}` }] }]
+      ? [
+          {
+            kind: "image",
+            inline: [{ markup: `${name}: ${link(url)}` }],
+            name,
+            address: url,
+            ...pixelSize(width, height),
+          },
+        ]
       : [],
   );
   const footerText = [

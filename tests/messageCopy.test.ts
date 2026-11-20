@@ -146,6 +146,29 @@ describe("messageCopyText", () => {
     ).toBe("in attachment");
   });
 
+  test("image labels from blocks and attachments are left out, as buttons are", () => {
+    expect(
+      copied({
+        text: "",
+        blocks: [
+          { type: "section", text: mrkdwn("Look") },
+          {
+            type: "image",
+            image_url: "https://example.com/i.png",
+            alt_text: "A cat",
+          },
+        ],
+        attachments: [
+          {
+            text: "Preview",
+            image_url: "https://example.com/chart.png",
+            thumb_url: "https://example.com/thumb.png",
+          },
+        ],
+      }),
+    ).toBe("Look\nPreview");
+  });
+
   test("a message with only files has no text", () => {
     expect(copied({ text: "", files: [{ name: "a.png" }] })).toBe("");
   });

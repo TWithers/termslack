@@ -45,7 +45,7 @@ export function useImageViewer({
   const key = viewing && viewingKey(viewing);
   const images = viewing
     ? messageImages(
-        session.message(viewing.conversationId, viewing.ts) ?? { files: [] },
+        session.message(viewing.conversationId, viewing.ts) ?? { files: [], body: undefined },
       )
     : [];
   const index = viewing
@@ -104,7 +104,7 @@ export function useImageViewer({
     /** Opens the viewer on an image of a message, the first one without `imageId`; does nothing when there is none. */
     open(conversationId: string, ts: string, imageId?: string) {
       const found = messageImages(
-        session.message(conversationId, ts) ?? { files: [] },
+        session.message(conversationId, ts) ?? { files: [], body: undefined },
       );
       const image =
         imageId === undefined

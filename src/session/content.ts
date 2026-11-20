@@ -59,8 +59,20 @@ export type ContentBlock<Inline = Span> =
   | { kind: "context"; inline: Inline[] }
   /** Interactive elements as their labels (`[Approve]`), each label's spans carrying its `action`. */
   | { kind: "actions"; inline: Inline[] }
-  /** An image as a link: its alt text or title linking to its address. */
-  | { kind: "image"; inline: Inline[] }
+  /**
+   * An image of the message (a Block Kit image block, an attachment's image or
+   * thumbnail): drawn as a viewer label named `name`, never as its address.
+   * `inline` is its plain-text form, for notifications, the event log and
+   * `--history`. `width` and `height` are in pixels, when Slack gave them.
+   */
+  | {
+      kind: "image";
+      inline: Inline[];
+      name: string;
+      address: string;
+      width?: number;
+      height?: number;
+    }
   | { kind: "divider" }
   /** Title/value pairs: attachment fields and Block Kit section fields. */
   | { kind: "fields"; fields: ContentField<Inline>[] }

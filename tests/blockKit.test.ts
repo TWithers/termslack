@@ -78,31 +78,53 @@ describe("Block Kit layout blocks", () => {
     expect(shown([{ type: "divider" }])).toEqual([{ kind: "divider" }]);
   });
 
-  test("an image block shows its alt text as a link to the image", () => {
-    const [image] = shown([
+  test("an image block is an image reference named by its alt text, else its title, with the size Slack gave", () => {
+    expect(
+      shown([
+        {
+          type: "image",
+          image_url: "https://example.com/i.png",
+          alt_text: "A cat",
+          title: plainText("Cat title"),
+          image_width: 640,
+          image_height: 480,
+        },
+        {
+          type: "image",
+          image_url: "https://example.com/j.png",
+          title: plainText("Only title"),
+        },
+      ]),
+    ).toMatchObject([
       {
-        type: "image",
-        image_url: "https://example.com/i.png",
-        alt_text: "A cat",
+        kind: "image",
+        name: "A cat",
+        address: "https://example.com/i.png",
+        width: 640,
+        height: 480,
       },
+      { kind: "image", name: "Only title", address: "https://example.com/j.png" },
     ]);
-
-    expect(image).toMatchObject({
-      kind: "image",
-      inline: [
-        { kind: "link", text: "A cat", url: "https://example.com/i.png" },
-      ],
-    });
   });
 
-  test("an image block without alt text shows the address, and without an address the alt text", () => {
+  test("an image block keeps its plain-text form: its alt text, else its address", () => {
     expect(
-      shown([{ type: "image", image_url: "https://example.com/i.png" }]),
-    ).toMatchObject([
-      { kind: "image", inline: [{ text: "https://example.com/i.png" }] },
-    ]);
+      shown([
+        {
+          type: "image",
+          image_url: "https://example.com/i.png",
+          alt_text: "A cat",
+        },
+        { type: "image", image_url: "https://example.com/j.png" },
+      ]).map((block) =>
+        block.kind === "image" ? plain(block.inline) : undefined,
+      ),
+    ).toEqual(["A cat", "https://example.com/j.png"]);
+  });
+
+  test("an image block without an address is just its alt text", () => {
     expect(shown([{ type: "image", alt_text: "only alt" }])).toMatchObject([
-      { kind: "image", inline: [{ text: "only alt" }] },
+      { kind: "paragraph", inline: [{ text: "only alt" }] },
     ]);
   });
 });

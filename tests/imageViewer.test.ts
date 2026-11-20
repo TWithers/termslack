@@ -22,6 +22,12 @@ const blue = [0, 0, 255] as [number, number, number];
 /** An image's label as it is drawn: the space after ▣ doesn't break. */
 const label = (name: string) => `[▣\u00a0${name}]`;
 
+const hexRgb = (hex: string): [number, number, number] => [
+  Number.parseInt(hex.slice(1, 3), 16),
+  Number.parseInt(hex.slice(3, 5), 16),
+  Number.parseInt(hex.slice(5, 7), 16),
+];
+
 const page = (id: string, name: string) =>
   `https://example.slack.com/files/U222222222/${id}/${name}`;
 
@@ -513,6 +519,177 @@ describe("the image viewer", () => {
       expect(outside.requests).toEqual([
         { path: "/moved.png", authorization: undefined },
       ]);
+    });
+  });
+
+  describe("images in blocks and attachments", () => {
+    let outside: OutsideHost | undefined;
+
+    afterEach(async () => {
+      await outside?.stop();
+      outside = undefined;
+    });
+
+    const blockImage = (url: string, alt?: string) => ({
+      type: "image",
+      image_url: url,
+      ...(alt ? { alt_text: alt } : {}),
+    });
+
+    /** A message whose body has a block image, then an attachment with an image and a thumbnail, then an uploaded image. */
+    const mixed = (host: OutsideHost) => (slack: FakeSlack) => [
+      message("1600000010.000001", [upload(slack, "F1", "file.png")], {
+        text: "look",
+        blocks: [blockImage(host.url("/block.png"), "Block pic")],
+        attachments: [
+          {
+            fallback: "f",
+            text: "preview",
+            image_url: host.url("/image.png"),
+            thumb_url: host.url("/thumb.png"),
+          },
+        ],
+      }),
+    ];
+
+    async function startMixed() {
+      outside = startOutsideHost();
+      outside.serve("/block.png", await solidPng(4, 4, red));
+      outside.serve("/image.png", await solidPng(4, 4, green));
+      outside.serve("/thumb.png", await solidPng(4, 4, blue));
+      await start(mixed(outside), {
+        prepare: serveColours({ F1: [255, 255, 0] }),
+      });
+    }
+
+    test("they draw as ▣ labels with no address", async () => {
+      await startMixed();
+
+      const screen = app!.screen();
+
+      expect(screen).toContain(label("Block\u00a0pic"));
+      expect(screen).toContain(label("Image"));
+      expect(screen).toContain(label("Thumbnail"));
+      expect(screen).not.toContain("127.0.0.1:");
+    });
+
+    test("they use the file colour and highlight under the pointer", async () => {
+      await startMixed();
+
+      const { column, row } = whereIs(label("Block\u00a0pic"));
+      const coloured = () => app!.coloredScreen()[row]!;
+
+      expect(coloured()).toContain(foreground(hexRgb(theme.fileText)));
+
+      await app!.hover(column + 2, row);
+
+      expect(coloured()).toContain(background(hexRgb(theme.buttonHoverBackground)));
+    });
+
+    test("clicking one selects its message and opens the viewer on it", async () => {
+      await startMixed();
+      await click(label("Thumbnail"));
+
+      expect(viewer("Thumbnail")!.bottomBorder).toContain("3/4");
+
+      await waitFor(() =>
+        app!.coloredScreen().some((row) => row.includes(foreground(blue))),
+      );
+    });
+
+    test("v starts at the first image in drawn order, and the arrows go blocks, attachments, then files", async () => {
+      await startMixed();
+      await app!.press(keys.tab);
+      await app!.press("v");
+
+      expect(viewer("Block pic")!.bottomBorder).toContain("1/4");
+
+      await app!.press(keys.right);
+
+      expect(viewer("Image")!.bottomBorder).toContain("2/4");
+
+      await app!.press(keys.right);
+
+      expect(viewer("Thumbnail")!.bottomBorder).toContain("3/4");
+
+      await app!.press(keys.right);
+
+      expect(viewer("file.png")!.bottomBorder).toContain("4/4");
+    });
+
+    test("o opens the outside image's own address", async () => {
+      await startMixed();
+      await click(label("Block\u00a0pic"));
+      await app!.press("o");
+
+      expect(opened).toEqual([outside!.url("/block.png")]);
+    });
+
+    test("an outside image is fetched from its address with no token", async () => {
+      await startMixed();
+      await click(label("Block\u00a0pic"));
+      await waitFor(() =>
+        app!.coloredScreen().some((row) => row.includes(foreground(red))),
+      );
+
+      expect(outside!.requests).toEqual([
+        { path: "/block.png", authorization: undefined },
+      ]);
+    });
+
+    test("an outside image that redirects to Slack's file host gets no token there either, and still loads", async () => {
+      outside = startOutsideHost();
+
+      const host = outside;
+
+      await start(
+        (slack) => {
+          host.redirect("/moved.png", slack.fileUrl("/files/R/picture"));
+
+          return [
+            message("1600000010.000001", [], {
+              blocks: [blockImage(host.url("/moved.png"), "Moved")],
+            }),
+          ];
+        },
+        {
+          prepare: async (slack) =>
+            slack.serveFile("/files/R/picture", await solidPng(4, 4, blue)),
+        },
+      );
+      await click(label("Moved"));
+      await waitFor(() =>
+        app!.coloredScreen().some((row) => row.includes(foreground(blue))),
+      );
+
+      expect(app!.slack.fileRequests).toEqual([
+        { path: "/files/R/picture", authorization: undefined },
+      ]);
+    });
+
+    test("an outside image that redirects to a Slack Web API address makes no call as the user", async () => {
+      outside = startOutsideHost();
+
+      const host = outside;
+
+      await start((slack) => {
+        host.redirect(
+          "/moved.png",
+          `${slack.apiUrl}chat.postMessage?channel=C1&text=hello`,
+        );
+
+        return [
+          message("1600000010.000001", [], {
+            blocks: [blockImage(host.url("/moved.png"), "Sneaky")],
+          }),
+        ];
+      });
+      await click(label("Sneaky"));
+      await app!.waitForScreen("Couldn't load this image");
+
+      expect(
+        app!.slack.calls.filter((call) => call.token !== undefined && call.method === "chat.postMessage"),
+      ).toEqual([]);
     });
   });
 

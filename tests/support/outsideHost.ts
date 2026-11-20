@@ -5,6 +5,8 @@ export type OutsideHost = {
   requests: { path: string; authorization?: string }[];
   /** Serves `bytes` at `path`. */
   serve(path: string, bytes: Uint8Array): void;
+  /** Answers `path` with a redirect to `location`. */
+  redirect(path: string, location: string): void;
   stop(): Promise<void>;
 };
 
@@ -12,6 +14,7 @@ export type OutsideHost = {
 export function startOutsideHost(): OutsideHost {
   const requests: OutsideHost["requests"] = [];
   const served = new Map<string, Uint8Array>();
+  const redirects = new Map<string, string>();
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -24,6 +27,15 @@ export function startOutsideHost(): OutsideHost {
         authorization: request.headers.get("authorization") ?? undefined,
       });
 
+      const moved = redirects.get(pathname);
+
+      if (moved) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: moved },
+        });
+      }
+
       return bytes
         ? new Response(Buffer.from(bytes))
         : new Response("Not found", { status: 404 });
@@ -34,6 +46,7 @@ export function startOutsideHost(): OutsideHost {
     url: (path) => `http://127.0.0.1:${server.port}${path}`,
     requests,
     serve: (path, bytes) => served.set(path, bytes),
+    redirect: (path, location) => redirects.set(path, location),
     stop: () => server.stop(true),
   };
 }
