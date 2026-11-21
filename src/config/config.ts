@@ -130,6 +130,36 @@ export function chosenThemeName(configured: unknown): string | undefined {
   return typeof configured === "string" ? configured : String(configured);
 }
 
+const imageCellSizeText = /^(\d+)\s*[x×]\s*(\d+)$/i;
+
+/**
+ * The cell size the user set (the top-level `imageCellSize` in `config.toml`,
+ * `"8x21"`: width by height in pixels), which replaces what the terminal
+ * reports. Off when it is not set; a value that isn't two positive whole
+ * numbers is ignored and comes back as `unknown` (its text) so the status
+ * line can name it.
+ */
+export function imageCellSize(configured: unknown): {
+  cell?: { width: number; height: number };
+  unknown?: string;
+} {
+  if (configured === undefined) {
+    return {};
+  }
+
+  const match = imageCellSizeText.exec(
+    typeof configured === "string" ? configured.trim() : "",
+  );
+  const width = Number(match?.[1]);
+  const height = Number(match?.[2]);
+
+  if (!match || width < 1 || height < 1) {
+    return { unknown: String(configured) };
+  }
+
+  return { cell: { width, height } };
+}
+
 const sectionHeader = /^\s*\[\[?\s*[\w"'.\- ]+\]\]?\s*(#.*)?$/;
 const keyLine = /^\s*[\w"'.\-]+\s*=/;
 const themeLine = /^\s*theme\s*=/;
@@ -199,6 +229,8 @@ export type Config = {
   desktopNotifications?: unknown;
   /** The theme to paint with, by name: `slack-dark` (the default) or one of Omarchy's (the user edits this). Unvalidated: see `chosenThemeName`. */
   theme?: unknown;
+  /** The size of a terminal cell in pixels as `"WIDTHxHEIGHT"`, for terminals that report it wrongly (the user edits this). Unvalidated: see `imageCellSize`. */
+  imageCellSize?: unknown;
   workspaces: Record<string, WorkspaceConfig>;
 };
 

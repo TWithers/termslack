@@ -10,6 +10,7 @@ import {
 } from "./support/sessionHarness";
 import type { NotificationLevel } from "../src/config/config";
 import { runApp } from "../src/ui/app/run";
+import { terminalProbe } from "../src/ui/app/terminalAnswers";
 
 let harness: SessionHarness;
 
@@ -257,7 +258,9 @@ test("with the bell turned off nothing rings", async () => {
   await Bun.sleep(100);
 
   expect(bells).toEqual([]);
-  expect(terminal.written()).not.toContain("\x07");
+  expect(terminal.written().replace(terminalProbe(false), "")).not.toContain(
+    "\x07",
+  );
 
   signals.emit("SIGTERM");
   await finished;
@@ -354,7 +357,9 @@ test("by default the bell is written to the terminal's output", async () => {
 
   await waitFor(() => terminal.written().includes("● connected"));
   await say(random);
-  await waitFor(() => terminal.written().includes("\x07"));
+  await waitFor(() =>
+    terminal.written().replace(terminalProbe(false), "").includes("\x07"),
+  );
 
   signals.emit("SIGTERM");
   await finished;
@@ -597,7 +602,7 @@ function drawnSince(terminal: { written(): string }, since: number) {
   return Bun.stripANSI(terminal.written().slice(since));
 }
 
-const probeBytes = "\x1b]99;i=termslack-probe:p=?;\x1b\\\x1b[>0q\x1b[c";
+const probeBytes = terminalProbe(true);
 const ghosttyAnswers = "\x1bP>|ghostty 1.4.0\x1b\\\x1b[?62;22;52c";
 const soloAnswer = "\x1b[?64;1;2;6;22c";
 
@@ -615,6 +620,7 @@ test.each([
     expect(terminal.written().includes(probeBytes)).toBe(
       notifications === "desktop",
     );
+    expect(terminal.written().includes(terminalProbe(false))).toBe(true);
 
     signals.emit("SIGTERM");
     await finished;

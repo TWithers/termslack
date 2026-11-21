@@ -10,7 +10,7 @@ import { searchKeyHints, searchResultHeight } from "./SearchResults";
 import { switcherKeyHints } from "./Switcher";
 import { themeKeyHints } from "./ThemePicker";
 import type { EmojiLookup } from "../../session/emoji";
-import type { CellSize } from "../halfBlocks";
+import type { TerminalGraphics } from "./graphics";
 import type { Popups } from "./usePopups";
 
 /** The help screen, the switcher, the theme picker or the search, whichever is open, over the panes; nothing when none is. */
@@ -29,13 +29,13 @@ export function PopupOverlay({
   lookup,
   columns,
   height,
-  cellSize,
+  graphics,
 }: {
   popups: Popups;
   lookup: EmojiLookup;
   columns: number;
   height: number;
-  cellSize?: CellSize;
+  graphics?: TerminalGraphics;
 }) {
   if (help.isOpen) {
     return (
@@ -137,7 +137,7 @@ export function PopupOverlay({
         viewer={imageViewer}
         columns={columns}
         height={height}
-        cell={cellSize}
+        graphics={graphics}
       />
     );
   }

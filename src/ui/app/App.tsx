@@ -318,6 +318,7 @@ export function App({
     saveTheme,
     report: showStatus,
     cellSize: graphics?.cellSize,
+    probing: graphics?.probing === true,
     openAddress,
   });
   const { bodyHeight, help, switcher, themePicker, search, reactionPrompt } =
@@ -1174,7 +1175,7 @@ export function App({
           lookup={session}
           columns={columns}
           height={bodyHeight}
-          cellSize={graphics?.cellSize}
+          graphics={graphics}
         />
       </Box>
     </Box>

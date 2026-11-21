@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import {
   chosenThemeName,
+  imageCellSize,
   kittyKeyboardEnabled,
   loadConfig,
   notificationLevel,
@@ -268,6 +269,7 @@ async function main(): Promise<void> {
   if (!log) {
     const config = await loadConfig();
     const { level, unknown } = notificationLevel(config);
+    const cellSize = imageCellSize(config.imageCellSize);
 
     await runApp(
       {
@@ -286,6 +288,8 @@ async function main(): Promise<void> {
         themeName: chosenThemeName(config.theme),
         notifications: level,
         unknownNotifications: unknown,
+        imageCellSize: cellSize.cell,
+        unknownImageCellSize: cellSize.unknown,
       },
     );
     process.exit(0);

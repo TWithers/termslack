@@ -11,6 +11,9 @@ import {
   mouseReportingOn,
 } from "./mouse";
 import type { NotificationLevel } from "../../config/config";
+import { createFramePainter } from "./framePainter";
+import { chooseCellSize, chooseProtocol, type TerminalGraphics } from "./graphics";
+import type { CellSize } from "../halfBlocks";
 import { createNotice } from "./notice";
 import { createNotificationActions } from "./notificationActions";
 import { createTerminalProbe, terminalProbe } from "./terminalAnswers";
@@ -56,6 +59,10 @@ export type RunOptions = Pick<RenderOptions, "stdout" | "stdin"> & {
   notifications?: NotificationLevel;
   /** A configured `notifications` value that is no level, named once in the status line. */
   unknownNotifications?: string;
+  /** The size of a terminal cell in pixels, from the config's `imageCellSize`; it replaces what the terminal reports. Default: the terminal's own report. */
+  imageCellSize?: CellSize;
+  /** A configured `imageCellSize` that is no size, named once in the status line. */
+  unknownImageCellSize?: string;
   /** Rings the bell. Default: writes the bell character to stdout. */
   ringBell?: () => void;
   /** The terminal's environment, where `TERM_PROGRAM` names it. Default: `process.env`. */
@@ -81,6 +88,8 @@ export async function runApp(
     themeName,
     notifications = "bell",
     unknownNotifications,
+    imageCellSize,
+    unknownImageCellSize,
     ringBell: ring,
     env = process.env,
     probeTimeoutMs = 1000,
@@ -88,6 +97,7 @@ export async function runApp(
   }: RunOptions = {},
 ): Promise<void> {
   const stdout = streams.stdout ?? process.stdout;
+  const painter = createFramePainter(stdout as NodeJS.WriteStream);
   const mouse = createMouseSource();
   const notificationActions = createNotificationActions();
   let notifier: ReturnType<typeof createDesktopNotifier>;
@@ -136,15 +146,51 @@ export async function runApp(
     );
   }
 
-  const ringTheBell = ring ?? (() => void stdout.write(ringBell));
-  const desktopWanted =
-    notifications === "desktop" &&
-    (stdout as { isTTY?: boolean }).isTTY === true;
+  if (unknownImageCellSize !== undefined) {
+    notice.set(
+      `Unknown imageCellSize "${unknownImageCellSize}", ignoring it. Use the cell's width and height in pixels, like "8x21".`,
+    );
+  }
 
-  if (desktopWanted) {
-    probe = createTerminalProbe(probeTimeoutMs, ({ name, osc99 }) => {
+  const ringTheBell = ring ?? (() => void stdout.write(ringBell));
+  const hasTerminal = (stdout as { isTTY?: boolean }).isTTY === true;
+  const desktopWanted = notifications === "desktop" && hasTerminal;
+  const pictures = (graphics: TerminalGraphics) => (
+    <App
+      {...props}
+      notice={notice}
+      mouse={mouse}
+      notificationActions={notificationActions}
+      graphics={graphics}
+    />
+  );
+
+  if (hasTerminal) {
+    // The probe finishes after the first draw: the result reaches the App by
+    // rendering it again with the `graphics` it describes.
+    probe = createTerminalProbe(probeTimeoutMs, (result) => {
+      instance.rerender(
+        pictures({
+          painter,
+          cellSize: chooseCellSize(
+            result,
+            stdout as { columns?: number; rows?: number },
+            imageCellSize,
+          ),
+          protocol: chooseProtocol(result, env.TERM_PROGRAM),
+        }),
+      );
+
+      if (!desktopWanted) {
+        return;
+      }
+
       notifier = createDesktopNotifier(
-        chooseNotifierKind({ name, osc99, termProgram: env.TERM_PROGRAM }),
+        chooseNotifierKind({
+          name: result.name,
+          osc99: result.osc99,
+          termProgram: env.TERM_PROGRAM,
+        }),
         props.session,
         (bytes) => void stdout.write(bytes),
       );
@@ -160,19 +206,19 @@ export async function runApp(
   }
 
   const instance = render(
-    <App
-      {...props}
-      notice={notice}
-      mouse={mouse}
-      notificationActions={notificationActions}
-    />,
+    pictures(
+      hasTerminal
+        ? { painter, probing: true }
+        : { cellSize: imageCellSize },
+    ),
     {
       ...streams,
+      stdout: painter.stdout,
       stdin,
       alternateScreen: true,
       // Ink treats any environment with CI set as non-interactive and draws only
       // the last frame; termslack is interactive whenever it has a terminal.
-      interactive: (stdout as { isTTY?: boolean }).isTTY === true,
+      interactive: hasTerminal,
       exitOnCtrlC: false,
       ...(kittyKeyboard ? { kittyKeyboard: { mode: "auto" as const } } : {}),
     },
@@ -180,6 +226,7 @@ export async function runApp(
   const quit = () => instance.unmount();
   const restoreTerminal = () => {
     notifier?.closeAll();
+    painter.deleteAllKitty();
     stdout.write(mouseReportingOff + focusReportingOff + restoreTitle);
   };
   const stopListeningForAlerts =
@@ -194,7 +241,7 @@ export async function runApp(
       setTitle(workspaceTitle(props.workspaceName)) +
       focusReportingOn +
       mouseReportingOn +
-      (desktopWanted ? terminalProbe : ""),
+      (hasTerminal ? terminalProbe(desktopWanted) : ""),
   );
   process.once("exit", restoreTerminal);
 

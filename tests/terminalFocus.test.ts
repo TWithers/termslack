@@ -44,3 +44,22 @@ test("a stream wrapped to hide focus reports reads everything else as usual", ()
   expect(wrapped.read()).toBeNull();
   expect(changes).toEqual([true, false]);
 });
+
+test("a stream that hands over bytes, as Bun's stdin does, is read as text with the answers and focus reports taken out", () => {
+  const answers: string[] = [];
+  const chunks = [
+    new TextEncoder().encode("a\x1b_Gi=31;OK\x1b\\b\x1b[I"),
+    new TextEncoder().encode("c\x1b[6;42;16td"),
+  ];
+  const stream = { read: () => chunks.shift() ?? null };
+  const wrapped = withoutFocusReports(
+    stream as unknown as NodeJS.ReadStream,
+    () => {},
+    () => {},
+    (answer) => answers.push(answer.kind),
+  );
+
+  expect(wrapped.read()).toBe("ab");
+  expect(wrapped.read()).toBe("cd");
+  expect(answers).toEqual(["kitty", "cellSize"]);
+});

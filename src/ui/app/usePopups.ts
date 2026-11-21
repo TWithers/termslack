@@ -55,6 +55,7 @@ export function usePopups({
   saveTheme,
   report,
   cellSize = defaultCellSize,
+  probing = false,
   openAddress,
 }: {
   session: WorkspaceSession;
@@ -71,6 +72,8 @@ export function usePopups({
   saveTheme(name: string): Promise<void>;
   report(message: string | undefined): void;
   cellSize?: CellSize;
+  /** Whether the terminal's startup probe is still waiting for answers, which keeps the image viewer at "Loading…". */
+  probing?: boolean;
   openAddress(address: string | undefined): void;
 }) {
   const reactionPrompt = useReactionPrompt({ session, report });
@@ -143,6 +146,7 @@ export function usePopups({
     columns,
     rows: bodyHeight,
     cell: cellSize,
+    probing,
     openAddress,
   });
 

@@ -12,6 +12,19 @@ export const ringBell = "\x07";
 
 const focusReport = /\x1b\[([IO])/g;
 
+const decoder = new TextDecoder();
+
+/** What a stream's `read` gave as text. Bun hands stdin data over as a Uint8Array, which `String` would turn into "27,91,…". */
+function asText(chunk: unknown): string {
+  if (typeof chunk === "string") {
+    return chunk;
+  }
+
+  return chunk instanceof Uint8Array && !Buffer.isBuffer(chunk)
+    ? decoder.decode(chunk, { stream: true })
+    : String(chunk);
+}
+
 /**
  * Takes the focus reports out of a chunk of terminal input, telling
  * `onChange` about each in order. What is left is what the user typed.
@@ -57,7 +70,7 @@ export function withoutFocusReports<T extends NodeJS.ReadableStream>(
             )) !== null
           ) {
             const text = stripFocusReports(
-              stripMouseReports(stripAnswers(String(chunk))),
+              stripMouseReports(stripAnswers(asText(chunk))),
               onChange,
             );
 

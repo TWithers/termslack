@@ -24,7 +24,8 @@ const viewingKey = ({ conversationId, ts, image }: Viewing) =>
  * others a key away. It looks the message's images up again on every render
  * (`messageImages`) and downloads the one showing when it opens or steps to
  * it; a resize redraws the picture it has. `cell` is the cell size in
- * pixels, which decides how much of the picture a download must cover.
+ * pixels, which decides how much of the picture a download must cover; while
+ * the terminal is still being `probing` for it nothing is downloaded.
  * `openAddress` opens the image's page in the browser, as `o` does.
  */
 export function useImageViewer({
@@ -32,12 +33,14 @@ export function useImageViewer({
   columns,
   rows,
   cell,
+  probing = false,
   openAddress,
 }: {
   session: WorkspaceSession;
   columns: number;
   rows: number;
   cell: CellSize;
+  probing?: boolean;
   openAddress(address: string | undefined): void;
 }) {
   const [viewing, setViewing] = useState<Viewing>();
@@ -53,7 +56,7 @@ export function useImageViewer({
     : -1;
 
   useEffect(() => {
-    if (!viewing || key === undefined) {
+    if (!viewing || key === undefined || probing) {
       return;
     }
 
@@ -75,7 +78,7 @@ export function useImageViewer({
     return () => {
       current = false;
     };
-  }, [key]);
+  }, [key, probing]);
 
   function close() {
     setViewing(undefined);
