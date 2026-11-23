@@ -5,6 +5,7 @@ import type { WorkspaceSession } from "../../session/workspaceSession";
 import { decodePicture, type CellSize, type Picture } from "../halfBlocks";
 import { imageViewerInner } from "./ImageViewer";
 import { pressed, type KeyPress } from "./shortcuts";
+import { messageGoneText } from "./statusTexts";
 
 type Viewing = {
   conversationId: string;
@@ -16,6 +17,8 @@ type Viewing = {
 /** How the image showing is getting on: a picture, or a failure; neither while it loads. */
 type Loaded = { key: string; picture?: Picture; failed?: true };
 
+const imageGoneText = "That image was removed.";
+
 const viewingKey = ({ conversationId, ts, image }: Viewing) =>
   `${conversationId}:${ts}:${image.id}`;
 
@@ -26,7 +29,9 @@ const viewingKey = ({ conversationId, ts, image }: Viewing) =>
  * it; a resize redraws the picture it has. `cell` is the cell size in
  * pixels, which decides how much of the picture a download must cover; while
  * the terminal is still being `probing` for it nothing is downloaded.
- * `openAddress` opens the image's page in the browser, as `o` does.
+ * `openAddress` opens the image's page in the browser, as `o` does. When the
+ * message is deleted, or an edit removes the image showing, the viewer closes
+ * as Esc does and `report` says why.
  */
 export function useImageViewer({
   session,
@@ -35,6 +40,7 @@ export function useImageViewer({
   cell,
   probing = false,
   openAddress,
+  report,
 }: {
   session: WorkspaceSession;
   columns: number;
@@ -42,18 +48,25 @@ export function useImageViewer({
   cell: CellSize;
   probing?: boolean;
   openAddress(address: string | undefined): void;
+  report(message: string | undefined): void;
 }) {
   const [viewing, setViewing] = useState<Viewing>();
   const [loaded, setLoaded] = useState<Loaded>();
   const key = viewing && viewingKey(viewing);
-  const images = viewing
-    ? messageImages(
-        session.message(viewing.conversationId, viewing.ts) ?? { files: [], body: undefined },
-      )
-    : [];
+  const message = viewing && session.message(viewing.conversationId, viewing.ts);
+  const isMessageGone = viewing !== undefined && (!message || message.isDeleted);
+  const images = message && !message.isDeleted ? messageImages(message) : [];
   const index = viewing
     ? images.findIndex(({ id }) => id === viewing.image.id)
     : -1;
+  const isImageGone = viewing !== undefined && !isMessageGone && index < 0;
+
+  useEffect(() => {
+    if (isMessageGone || isImageGone) {
+      close();
+      report(isMessageGone ? messageGoneText : imageGoneText);
+    }
+  }, [isMessageGone, isImageGone]);
 
   useEffect(() => {
     if (!viewing || key === undefined || probing) {

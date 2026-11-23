@@ -849,6 +849,86 @@ describe("the image viewer", () => {
     expect(app!.slack.fileRequests).toEqual([]);
   });
 
+  describe("changes to the message", () => {
+    const ts = "1600000010.000001";
+    const event = (event: Record<string, unknown>) => ({
+      type: "event_callback",
+      event: {
+        type: "message",
+        channel: "C012AB3CD",
+        channel_type: "channel",
+        ...event,
+      },
+    });
+    const edit = (files: unknown[]) =>
+      app!.sendEvents(
+        event({
+          subtype: "message_changed",
+          message: message(ts, files, { edited: { user: "U222222222" } }),
+        }),
+      );
+    const status = () => statusLine(app!.screen(), 32, 100);
+
+    test("deleting the message closes the viewer and the status line says so", async () => {
+      await startWithTwo();
+      await click(label("first.png"));
+      await app!.sendEvents(
+        event({ subtype: "message_deleted", deleted_ts: ts }),
+      );
+
+      await waitFor(() => viewer("first.png") === undefined);
+
+      expect(status()).toContain("That message has been deleted.");
+    });
+
+    test("an edit that removes the image showing closes the viewer and the status line says so", async () => {
+      await startWithTwo();
+      await click(label("second.png"));
+      await edit([upload(app!.slack, "F1", "first.png"), pdf]);
+
+      await waitFor(() => viewer("second.png") === undefined);
+
+      expect(status()).toContain("That image was removed.");
+    });
+
+    test("an edit that keeps the image showing leaves the viewer on it, counting the new list", async () => {
+      await startWithTwo();
+      await click(label("first.png"));
+      await edit([
+        upload(app!.slack, "F3", "third.png"),
+        upload(app!.slack, "F1", "first.png"),
+        upload(app!.slack, "F2", "second.png"),
+      ]);
+
+      expect(viewer("first.png")!.bottomBorder).toContain("2/3");
+
+      await app!.press(keys.left);
+
+      expect(viewer("third.png")!.bottomBorder).toContain("1/3");
+
+      await edit([upload(app!.slack, "F3", "third.png")]);
+
+      expect(viewer("third.png")).toBeDefined();
+      expect(viewer("third.png")!.bottomBorder).not.toContain("/");
+    });
+
+    test("a new message in the conversation leaves the viewer as it was", async () => {
+      await startWithTwo();
+      await click(label("second.png"));
+      await app!.sendEvents(
+        event({ ...message("1600000020.000001", [], { text: "hello" }) }),
+      );
+      await waitFor(
+        () =>
+          app!.session.message("C012AB3CD", "1600000020.000001") !== undefined,
+      );
+
+      expect(viewer("second.png")!.bottomBorder).toContain("2/2");
+      expect(status()).not.toContain("removed");
+      expect(status()).not.toContain("deleted");
+    });
+  });
+
   test("the help screen lists v under both panes and the viewer's keys under Image viewer", async () => {
     await startWithTwo();
     await app!.press("?");

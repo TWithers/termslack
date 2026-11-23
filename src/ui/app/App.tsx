@@ -80,6 +80,7 @@ import { useMinuteRedraw } from "./useMinuteRedraw";
 import { useMouse } from "./useMouse";
 import { usePaneSelection } from "./usePaneSelection";
 import { useReopenLast } from "./useReopenLast";
+import { messageGoneText } from "./statusTexts";
 import { useSession } from "./useSession";
 import { useSidebarSelection } from "./useSidebarSelection";
 import type { SwitcherCandidate } from "./switcherRanking";
@@ -141,7 +142,6 @@ export type AppProps = {
 
 const unsupportedActionText = "This action isn't currently supported";
 
-const goneText = "That message has been deleted.";
 const furtherBackText =
   "That result is further back than the last 200 messages. Scroll up to load more.";
 
@@ -558,14 +558,14 @@ export function App({
 
     if (parentTs === undefined) {
       if (!outcome.found) {
-        showStatus(goneText);
+        showStatus(messageGoneText);
       }
 
       return;
     }
 
     thread.open(id, parentTs, {
-      select: { ts: message.ts, onMissing: () => showStatus(goneText) },
+      select: { ts: message.ts, onMissing: () => showStatus(messageGoneText) },
     });
     requestFocus("thread");
   }

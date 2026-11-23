@@ -148,6 +148,7 @@ export function usePopups({
     cell: cellSize,
     probing,
     openAddress,
+    report,
   });
 
   const region = (): PopupRegion | undefined => {
