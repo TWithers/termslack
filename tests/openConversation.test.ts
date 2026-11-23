@@ -268,7 +268,7 @@ test("mentions, channels, broadcasts, links and emoji are rendered like the log 
   expect(line).not.toContain("<@U222222222>");
 });
 
-test("messages with only attachments, blocks or files show the fallback text and file names", async () => {
+test("messages with only attachments, blocks or files show their text, image labels and file labels", async () => {
   await start();
   await open();
   await app.waitForScreen("Deploy finished");
@@ -287,7 +287,8 @@ test("messages with only attachments, blocks or files show the fallback text and
   await app.waitForScreen("[Untitled\u00a0photo]");
 
   expect(app.screen()).toContain("ping @Peter Venkman see the docs");
-  expect(app.screen()).toContain("Image: https://example.com/chart.png");
+  expect(app.screen()).toContain("[▣ Image]");
+  expect(app.screen()).not.toContain("https://example.com/chart.png");
 });
 
 test("new messages in the open conversation appear at the bottom, and other conversations leave the pane alone", async () => {
