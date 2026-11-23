@@ -4,6 +4,7 @@ import type {
   ConversationEvent,
   Message,
   MessageDeletedEvent,
+  MessageFile,
   MessageEditedEvent,
   Reaction,
   ReactionEvent,
@@ -99,6 +100,11 @@ export type WorkspaceStore = {
    * has been loaded for it on purpose: scrollback must not evict itself.
    */
   keepAllMessages(channelId: string): void;
+  /**
+   * Replaces the partial details of a file, wherever the store's messages
+   * carry it (matched by file id), so each of them redraws.
+   */
+  replacePartialFile(file: MessageFile): void;
   /** Applies an edit; a message the store hadn't seen is added with its new text. */
   applyMessageEdit(event: MessageEditedEvent): Message | undefined;
   /** Marks a message deleted (keeping its content for the log); one the store hadn't seen is kept as an empty tombstone, so a page of history loaded later can't bring it back. */
@@ -558,6 +564,25 @@ export function createWorkspaceStore({
     applyReactionEvent,
     addReply,
     keepAllMessages: (channelId) => uncapped.add(channelId),
+
+    replacePartialFile(file) {
+      for (const stored of messagesByConversation.values()) {
+        for (const message of [...stored.values()]) {
+          const carriesIt = message.files.some(
+            (carried) => carried.isPartial && carried.id === file.id,
+          );
+
+          if (carriesIt) {
+            put({
+              ...message,
+              files: message.files.map((carried) =>
+                carried.isPartial && carried.id === file.id ? file : carried,
+              ),
+            });
+          }
+        }
+      }
+    },
 
     applyMessageEdit(event) {
       if (event.channelId === "" || event.messageTs === "") {

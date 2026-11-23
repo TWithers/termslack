@@ -124,7 +124,7 @@ export type FileThumbnail = {
   height: number;
 };
 
-/** A file shared in a message, as far as Slack described it. At least one of `name` and `title` is set. */
+/** A file shared in a message, as far as Slack described it. At least one of `name` and `title` is set, unless `isPartial`. */
 export type MessageFile = {
   id?: string;
   name?: string;

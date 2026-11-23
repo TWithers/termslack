@@ -98,3 +98,12 @@ test("files without a name or title, and things that aren't files, are dropped",
 
   expect(files.map((file) => file.title)).toEqual(["Only a title"]);
 });
+
+test("a partly described file is kept even with no name or title", () => {
+  const { files } = messageContent({
+    files: [{ id: "F1", file_access: "check_file_info" }],
+  });
+
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatchObject({ id: "F1", isPartial: true });
+});

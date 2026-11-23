@@ -600,8 +600,8 @@ function fileThumbnails(file: Record<string, any>): FileThumbnail[] {
   });
 }
 
-/** A file object as the details a message keeps; undefined when it has no name or title to show. */
-function messageFile(file: unknown): MessageFile | undefined {
+/** A file object as the details a message keeps; undefined when it has no name or title to show, unless Slack sent it only in part (its details come from `files.info`). */
+export function messageFile(file: unknown): MessageFile | undefined {
   if (!isObject(file)) {
     return undefined;
   }
@@ -609,7 +609,9 @@ function messageFile(file: unknown): MessageFile | undefined {
   const name = optionalString(file.name);
   const title = optionalString(file.title);
 
-  if (name === undefined && title === undefined) {
+  const isPartial = file.file_access === "check_file_info";
+
+  if (name === undefined && title === undefined && !isPartial) {
     return undefined;
   }
 
@@ -626,7 +628,7 @@ function messageFile(file: unknown): MessageFile | undefined {
       ? (optionalString(file.external_url) ?? optionalString(file.url_private))
       : undefined,
     isUnavailable: file.mode === "tombstone" || file.mode === "hidden_by_limit",
-    isPartial: file.file_access === "check_file_info",
+    isPartial,
     permalink: optionalString(file.permalink),
     privateUrl: optionalString(file.url_private),
     thumbnails: fileThumbnails(file),

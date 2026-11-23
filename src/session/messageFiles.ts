@@ -1,9 +1,9 @@
 import type { MessageContent, MessageFile } from "./events";
 import type { SpanAction } from "./content";
 
-/** What a file is called: its name, else its title. */
+/** What a file is called: its name, else its title, else `file` (a partly described file before its details arrive). */
 export function fileName(file: MessageFile): string {
-  return file.name ?? file.title ?? "";
+  return file.name ?? file.title ?? "file";
 }
 
 /** The names of a message's files, as plain text: `[files: a.png, b.pdf]`; empty when it has none. */

@@ -18,6 +18,8 @@ import {
 } from "../slack/users";
 import { fetchIdentity } from "../slack/auth";
 import { fetchCustomEmoji } from "../slack/emoji";
+import { fetchFileDetails } from "../slack/files";
+import { createPartialFileDetails } from "./partialFileDetails";
 import { convertEnvelope, type MessagesPage } from "../slack/convert";
 import { fetchHistoryPage, fetchRepliesPage } from "../slack/history";
 import { createDmActivity } from "./dmActivity";
@@ -718,6 +720,11 @@ export function createWorkspaceSession(
     token: userToken,
     apiUrl: slackClientOptions().slackApiUrl,
   });
+  const partialFiles = createPartialFileDetails({
+    fetch: (fileId) => fetchFileDetails(client(), fileId),
+    replace: store.replacePartialFile,
+    isStopped: () => stopped,
+  });
   const { pause, wakeAll } = createPauser();
   const listings = createListingHealth({
     changes,
@@ -1089,6 +1096,7 @@ export function createWorkspaceSession(
         }
 
         onStored?.();
+        partialFiles.resolve([...stored.values()]);
 
         const messages = [...stored.values()]
           .filter(isWanted)
@@ -1189,6 +1197,13 @@ export function createWorkspaceSession(
     }
   }
 
+  /** Asks for the details of a message's partly described files when its conversation has been shown (its history loaded), not for every channel's live traffic. */
+  function resolveIfShown(message: Message): void {
+    if (historyLoaded.has(message.channelId)) {
+      partialFiles.resolve([message]);
+    }
+  }
+
   /** Stores a message, notes DM activity and counts a new reply; returns whether the message was new. */
   function storeNewMessage(
     message: Message,
@@ -1198,8 +1213,10 @@ export function createWorkspaceSession(
     const isNew = store.message(channelId, ts) === undefined;
     const parentTs = replyParentOf(message);
 
-    store.recordMessage(message);
+    const recorded = store.recordMessage(message);
+
     observeDm(channelId, ts, kindHint);
+    resolveIfShown(recorded);
 
     if (isNew && parentTs !== undefined) {
       store.addReply(channelId, parentTs);
@@ -1244,7 +1261,11 @@ export function createWorkspaceSession(
     }
 
     if (event.kind === "messageEdited") {
-      store.applyMessageEdit(event);
+      const edited = store.applyMessageEdit(event);
+
+      if (edited) {
+        resolveIfShown(edited);
+      }
     }
 
     if (event.kind === "messageDeleted") {
