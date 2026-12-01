@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 - 2026-12-01
+
+### Added
+
+- Each file in a message is its own label (`[report.pdf]`) instead of one `[files: …]` line, and clicking one opens it in your browser: its Slack page, or its own address for a file stored elsewhere (Google Drive, Dropbox). Labels are highlighted under the mouse pointer. A deleted file, or one Slack's free plan hides, shows its label but does nothing.
+- An image viewer. Images are marked `▣`: uploaded images (files Slack made a preview of), images in app messages, and the images in Slack's link previews. Click an image's label, or press `v` on the selected message in the message pane or the thread pane, to open it over the panes. `←`/`→` (or `h`/`l`) step through the message's images, `o` opens the image in your browser, and `Esc` or a click outside closes it. If the message is deleted, or an edit removes the image, the viewer closes and the status line says why.
+- In Ghostty and kitty (kitty graphics) and iTerm2 (inline images) the viewer shows images at full resolution; other terminals get a coloured half-block preview, marked "low-resolution preview". termslack asks the terminal what it can draw at startup.
+- Images download only when you open them, at the smallest size that fills the viewer, and the last 20 are kept for the session. Your Slack token goes only to Slack's own hosts; images from anywhere else are downloaded without it.
+- `imageCellSize` in `config.toml` (for example `imageCellSize = "8x21"`) corrects terminals that report their cell size wrongly, which stretches half-block previews. Solo is one; see docs/guide.md.
+- Files Slack only partly describes in a message (common in Slack Connect channels) show as `[file]` until termslack fetches their details, then work like any other file.
+
+### Changed
+
+- Images in app messages and link previews show as `[▣ name]` labels instead of their addresses, and copying a message with `y` leaves them out, like buttons.
+- termslack asks the terminal its startup questions whatever `notifications` is set to (before, only with desktop notifications on), because the image viewer needs the answers.
+
 ## 0.4.1 - 2026-11-19
 
 ### Added
