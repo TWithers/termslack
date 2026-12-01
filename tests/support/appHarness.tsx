@@ -122,7 +122,7 @@ export async function startAppHarness(
     openUrl?: (url: string) => void;
     /** Puts text on the clipboard. Default: nothing is copied. */
     copyToClipboard?: (text: string) => void;
-    /** What the terminal can do with pictures. Default: nothing is known. */
+    /** What the terminal can do with images. Default: nothing is known. */
     graphics?: TerminalGraphics;
   } = {},
 ): Promise<AppHarness> {

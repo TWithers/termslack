@@ -1,25 +1,32 @@
-import type { CellSize } from "../halfBlocks";
+import type { PixelSize } from "../../pixelSize";
 import type { FramePainter } from "./framePainter";
 import type { ProbeResult } from "./terminalAnswers";
 
-/** How a terminal can be made to draw a picture other than as half-blocks. */
+/** How a terminal can be made to draw an image other than as half-blocks. */
 export type GraphicsProtocol = "kitty" | "iterm2";
 
 /**
- * What the terminal can do with pictures, as far as the app is told. Without
+ * What the terminal can do with images, as far as the app is told. Without
  * it (App-level tests, runs without a TTY) the viewer draws half-blocks for
  * cells of 1:2.
  */
 export type TerminalGraphics = {
-  /** The size of a cell in pixels, when known; the picture is shaped to it. */
-  cellSize?: CellSize;
-  /** What to draw the picture with; half-blocks when none. */
+  /** The size of a cell in pixels, when known; the image is shaped to it. */
+  cellSize?: PixelSize;
+  /** What to draw the image with; half-blocks when none. */
   protocol?: GraphicsProtocol;
   /** True while the startup probe hasn't finished: the viewer waits, since it doesn't yet know the cell size or the protocol. */
   probing?: boolean;
-  /** Where kitty and iTerm2 pictures are registered to be drawn in every frame. Without one the viewer draws half-blocks. */
+  /** Where kitty and iTerm2 images are registered to be drawn in every frame. Without one the viewer draws half-blocks. */
   painter?: FramePainter;
 };
+
+/** The protocol the viewer draws images with: the terminal's, when there is a painter to draw them; else none, and the viewer draws half-blocks. */
+export function drawnProtocol(
+  graphics: TerminalGraphics | undefined,
+): GraphicsProtocol | undefined {
+  return graphics?.painter ? graphics.protocol : undefined;
+}
 
 const iterm2Name = /iterm/i;
 
@@ -54,8 +61,8 @@ export function chooseProtocol(
 export function chooseCellSize(
   probe: ProbeResult,
   terminal: { columns?: number; rows?: number },
-  configured?: CellSize,
-): CellSize | undefined {
+  configured?: PixelSize,
+): PixelSize | undefined {
   if (configured) {
     return configured;
   }
@@ -81,4 +88,31 @@ export function chooseCellSize(
   }
 
   return undefined;
+}
+
+/**
+ * What the app is told about the terminal's graphics once the probe is done:
+ * `chooseProtocol` and `chooseCellSize` from its `result` (`imageCellSize` is
+ * the configured cell size, `termProgram` the `TERM_PROGRAM` of the
+ * environment), drawn through `painter`.
+ */
+export function graphicsFrom(
+  result: ProbeResult,
+  {
+    painter,
+    stdout,
+    imageCellSize,
+    termProgram,
+  }: {
+    painter: FramePainter;
+    stdout: { columns?: number; rows?: number };
+    imageCellSize?: PixelSize;
+    termProgram: string | undefined;
+  },
+): TerminalGraphics {
+  return {
+    painter,
+    cellSize: chooseCellSize(result, stdout, imageCellSize),
+    protocol: chooseProtocol(result, termProgram),
+  };
 }

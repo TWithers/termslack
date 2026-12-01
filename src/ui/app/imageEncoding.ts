@@ -1,16 +1,17 @@
-import type { Picture } from "../halfBlocks";
+import type { PixelSize } from "../../pixelSize";
+import type { DecodedImage } from "../halfBlocks";
 
-/** The longest side, in pixels, a picture is sent to the terminal at. */
+/** The longest side, in pixels, an image is sent to the terminal at. */
 export const maxSentPixels = 2048;
 
 /**
- * The picture as a PNG, which is what kitty and iTerm2 take whatever the
+ * The image as a PNG, which is what kitty and iTerm2 take whatever the
  * download was (JPEG, GIF…). It is scaled down to fit `within` pixels (and
  * `maxSentPixels`) when it is bigger, never up, so what is sent stays small.
  */
 export async function encodePng(
-  { image, width, height }: Picture,
-  within?: { width: number; height: number },
+  { image, width, height }: DecodedImage,
+  within?: PixelSize,
 ): Promise<Buffer> {
   const scale = Math.min(
     1,

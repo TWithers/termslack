@@ -12,7 +12,12 @@ import {
   conversationTitle,
   personName,
 } from "../../session/people";
-import type { ActivationTarget } from "./notificationActions";
+import type { Notice } from "./notice";
+import type {
+  ActivationTarget,
+  createNotificationActions,
+} from "./notificationActions";
+import type { ProbeResult } from "./terminalAnswers";
 import type { WorkspaceSession } from "../../session/workspaceSession";
 
 /** What the app learned about the terminal it runs in. */
@@ -243,6 +248,49 @@ function conversationName(
   return isChannel(conversation.kind)
     ? conversationTitle(conversation.kind, label)
     : label;
+}
+
+/**
+ * Makes the desktop notifier the probe's `result` allows: the kind it says
+ * `termProgram` or the terminal supports, writing to `stdout`. Without one
+ * the `notice` says so, and with one the dismisser of `notificationActions`
+ * is hooked up to it. Undefined when there is no notifier.
+ */
+export function startDesktopNotifier(
+  result: ProbeResult,
+  {
+    session,
+    stdout,
+    termProgram,
+    notice,
+    notificationActions,
+  }: {
+    session: WorkspaceSession;
+    stdout: { write(bytes: string): unknown };
+    termProgram: string | undefined;
+    notice: Notice & { set(note: string): void };
+    notificationActions: ReturnType<typeof createNotificationActions>;
+  },
+): DesktopNotifier | undefined {
+  const notifier = createDesktopNotifier(
+    chooseNotifierKind({
+      name: result.name,
+      osc99: result.osc99,
+      termProgram,
+    }),
+    session,
+    (bytes) => void stdout.write(bytes),
+  );
+
+  if (!notifier) {
+    notice.set(noDesktopNotificationsNotice);
+
+    return undefined;
+  }
+
+  notificationActions.useDismisser(notifier.dismiss);
+
+  return notifier;
 }
 
 /**

@@ -114,7 +114,7 @@ describe("files Slack described only in part", () => {
     expect(infoCalls(slack).map((call) => call.params.file)).toEqual(["F1"]);
   });
 
-  test("an image file's answer gives it a ▣ label that opens the viewer and loads the picture", async () => {
+  test("an image file's answer gives it a ▣ label that opens the viewer and loads the image", async () => {
     await start(
       [message("1600000010.000001", [partial("F2")])],
       (slack) => () => ({ ok: true, file: chart(slack) }),

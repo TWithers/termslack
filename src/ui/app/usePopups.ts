@@ -4,8 +4,10 @@ import type {
   SearchResult,
   WorkspaceSession,
 } from "../../session/workspaceSession";
-import { defaultCellSize, type CellSize } from "../halfBlocks";
+import type { PixelSize } from "../../pixelSize";
+import { defaultCellSize } from "../halfBlocks";
 import type { PopupRegion } from "./hitTest";
+import type { GraphicsProtocol } from "./graphics";
 import { imageViewerFrame } from "./ImageViewer";
 import {
   overlayBox,
@@ -39,8 +41,9 @@ import { useThemePicker } from "./useThemePicker";
  * switcher or the search does (`chooseConversation`, `openSearchResult`) and
  * what a joined channel does (`openJoined`); `report` is the status line's
  * message line, `opens` counts conversation opens (see `useJoinPrompt`).
- * `cellSize` is what a terminal cell measures in pixels, when known, and
- * `openAddress` opens an image's page in the browser.
+ * `cellSize` is what a terminal cell measures in pixels, when known,
+ * `protocol` what draws images (half-blocks when none), and
+ * `openAddress opens an image's page in the browser.
  */
 export function usePopups({
   session,
@@ -55,6 +58,7 @@ export function usePopups({
   saveTheme,
   report,
   cellSize = defaultCellSize,
+  protocol,
   probing = false,
   openAddress,
 }: {
@@ -71,7 +75,8 @@ export function usePopups({
   userSectionOf(conversationId: string): string | undefined;
   saveTheme(name: string): Promise<void>;
   report(message: string | undefined): void;
-  cellSize?: CellSize;
+  cellSize?: PixelSize;
+  protocol?: GraphicsProtocol;
   /** Whether the terminal's startup probe is still waiting for answers, which keeps the image viewer at "Loading…". */
   probing?: boolean;
   openAddress(address: string | undefined): void;
@@ -146,6 +151,7 @@ export function usePopups({
     columns,
     rows: bodyHeight,
     cell: cellSize,
+    protocol,
     probing,
     openAddress,
     report,

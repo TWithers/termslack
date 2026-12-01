@@ -102,8 +102,7 @@ describe("legacy attachments", () => {
         kind: "image",
         name: "Image",
         address: "https://example.com/chart.png",
-        width: 800,
-        height: 600,
+        size: { width: 800, height: 600 },
       },
       { kind: "image", name: "Thumbnail", address: "https://example.com/thumb.png" },
     ]);
@@ -462,10 +461,10 @@ describe("interactive element labels", () => {
         accessory: {
           type: "image",
           image_url: "https://example.com/a.png",
-          alt_text: "A picture",
+          alt_text: "An image",
         },
       }),
-    ).toEqual([{ markup: "[A picture]" }]);
+    ).toEqual([{ markup: "[An image]" }]);
   });
 
   test("a legacy button carries its address", () => {

@@ -1,3 +1,5 @@
+import type { PixelSize } from "../../pixelSize";
+
 const osc99Question = "\x1b]99;i=termslack-probe:p=?;\x1b\\";
 
 /**
@@ -17,9 +19,9 @@ export type TerminalAnswer =
   | { kind: "osc99"; capabilities: Record<string, string[]> }
   | { kind: "xtversion"; name: string }
   | { kind: "kitty"; ok: boolean }
-  | { kind: "cellSize"; width: number; height: number }
-  | { kind: "windowSize"; width: number; height: number }
-  | { kind: "iterm2CellSize"; width: number; height: number; scale: number }
+  | ({ kind: "cellSize" } & PixelSize)
+  | ({ kind: "windowSize" } & PixelSize)
+  | ({ kind: "iterm2CellSize"; scale: number } & PixelSize)
   | { kind: "da1" }
   | { kind: "notificationClick"; identifier: string };
 
@@ -36,30 +38,30 @@ export type ProbeResult = {
   /** Whether the kitty graphics query was answered OK. */
   kitty?: boolean;
   /** The cell size `CSI 16 t` gave. */
-  cell?: { width: number; height: number };
+  cell?: PixelSize;
   /** The window size `CSI 14 t` gave. */
-  window?: { width: number; height: number };
+  window?: PixelSize;
   /** iTerm2's cell size report, with its scale. */
-  iterm2Cell?: { width: number; height: number; scale: number };
+  iterm2Cell?: PixelSize & { scale: number };
 };
 
-const xtversionAnswer = /\x1bP>\|([^\x07\x1b]*)(?:\x1b\\|\x07)/g;
+const xtversionAnswer = /\x1bP>\|(?<name>[^\x07\x1b]*)(?:\x1b\\|\x07)/g;
 const da1Answer = /\x1b\[\?[\d;]*c/g;
 const osc99Answer =
-  /\x1b\]99;i=termslack-probe:p=\?;([^\x07\x1b]*)(?:\x1b\\|\x07)/g;
+  /\x1b\]99;i=termslack-probe:p=\?;(?<pairs>[^\x07\x1b]*)(?:\x1b\\|\x07)/g;
 /**
  * kitty's report of a click on a notification: `ESC ] 99 ; i=<id> ; ST`, with
  * a button number before the ST for a click on a button (none are sent, so a
  * numbered report counts as a click on the body).
  */
-const osc99Click = /\x1b\]99;i=([^:;\x07\x1b]+);\d*(?:\x1b\\|\x07)/g;
+const osc99Click = /\x1b\]99;i=(?<clicked>[^:;\x07\x1b]+);\d*(?:\x1b\\|\x07)/g;
 /** kitty's reply to a graphics command: `ESC _ G i=31 ; OK ST`. */
-const kittyAnswer = /\x1b_G([^\x07\x1b]*)(?:\x1b\\|\x07)/g;
+const kittyAnswer = /\x1b_G(?<kitty>[^\x07\x1b]*)(?:\x1b\\|\x07)/g;
 /** The terminal's report of a cell (`CSI 6 ; height ; width t`) or the window (`CSI 4 ; height ; width t`) in pixels. */
-const sizeAnswer = /\x1b\[([46]);(\d+);(\d+)t/g;
+const sizeAnswer = /\x1b\[(?<sizeOf>[46]);(?<sizeHeight>\d+);(?<sizeWidth>\d+)t/g;
 /** iTerm2's `ReportCellSize=height;width;scale`, the scale (of a Retina screen) left out by some versions. */
 const iterm2Answer =
-  /\x1b\]1337;ReportCellSize=([\d.]+);([\d.]+)(?:;([\d.]+))?(?:\x1b\\|\x07)/g;
+  /\x1b\]1337;ReportCellSize=(?<itermHeight>[\d.]+);(?<itermWidth>[\d.]+)(?:;(?<itermScale>[\d.]+))?(?:\x1b\\|\x07)/g;
 const answer = new RegExp(
   `${xtversionAnswer.source}|${da1Answer.source}|${osc99Answer.source}|${osc99Click.source}|${kittyAnswer.source}|${sizeAnswer.source}|${iterm2Answer.source}`,
   "g",
@@ -107,52 +109,50 @@ export function createTerminalAnswerFilter(
   let held = "";
 
   return (chunk) => {
-    const text = (held + chunk).replace(
-      answer,
-      (
-        match,
-        name: string | undefined,
-        pairs: string | undefined,
-        clicked: string | undefined,
-        kitty: string | undefined,
-        sizeOf: string | undefined,
-        sizeHeight: string | undefined,
-        sizeWidth: string | undefined,
-        itermHeight: string | undefined,
-        itermWidth: string | undefined,
-        itermScale: string | undefined,
-      ) => {
-        if (kitty !== undefined) {
-          onAnswer({ kind: "kitty", ok: /^i=31;OK$/.test(kitty) });
-        } else if (sizeOf !== undefined) {
-          onAnswer({
-            kind: sizeOf === "6" ? "cellSize" : "windowSize",
-            width: Number(sizeWidth),
-            height: Number(sizeHeight),
-          });
-        } else if (itermHeight !== undefined) {
-          onAnswer({
-            kind: "iterm2CellSize",
-            width: Number(itermWidth),
-            height: Number(itermHeight),
-            scale: itermScale === undefined ? 1 : Number(itermScale),
-          });
-        } else if (clicked !== undefined) {
-          onAnswer({ kind: "notificationClick", identifier: clicked });
-        } else if (match.startsWith("\x1b]")) {
-          onAnswer({
-            kind: "osc99",
-            capabilities: parseCapabilities(pairs ?? ""),
-          });
-        } else if (match.startsWith("\x1bP")) {
-          onAnswer({ kind: "xtversion", name: name ?? "" });
-        } else {
-          onAnswer({ kind: "da1" });
-        }
+    const text = (held + chunk).replace(answer, (match, ...rest) => {
+      const {
+        name,
+        pairs,
+        clicked,
+        kitty,
+        sizeOf,
+        sizeHeight,
+        sizeWidth,
+        itermHeight,
+        itermWidth,
+        itermScale,
+      } = rest.at(-1) as Record<string, string | undefined>;
 
-        return "";
-      },
-    );
+      if (kitty !== undefined) {
+        onAnswer({ kind: "kitty", ok: /^i=31;OK$/.test(kitty) });
+      } else if (sizeOf !== undefined) {
+        onAnswer({
+          kind: sizeOf === "6" ? "cellSize" : "windowSize",
+          width: Number(sizeWidth),
+          height: Number(sizeHeight),
+        });
+      } else if (itermHeight !== undefined) {
+        onAnswer({
+          kind: "iterm2CellSize",
+          width: Number(itermWidth),
+          height: Number(itermHeight),
+          scale: itermScale === undefined ? 1 : Number(itermScale),
+        });
+      } else if (clicked !== undefined) {
+        onAnswer({ kind: "notificationClick", identifier: clicked });
+      } else if (match.startsWith("\x1b]")) {
+        onAnswer({
+          kind: "osc99",
+          capabilities: parseCapabilities(pairs ?? ""),
+        });
+      } else if (match.startsWith("\x1bP")) {
+        onAnswer({ kind: "xtversion", name: name ?? "" });
+      } else {
+        onAnswer({ kind: "da1" });
+      }
+
+      return "";
+    });
     const cut = (
       isProbing() ? unfinishedAnswerWhileProbing : unfinishedAnswer
     ).exec(text);

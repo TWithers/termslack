@@ -117,7 +117,7 @@ export type Author = {
   botName?: string;
 };
 
-/** A picture Slack made of a file, at a known size in pixels. */
+/** An image Slack made of a file, at a known size in pixels. */
 export type FileThumbnail = {
   url: string;
   width: number;

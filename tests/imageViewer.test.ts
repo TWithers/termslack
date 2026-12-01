@@ -167,7 +167,7 @@ describe("the image viewer", () => {
     expect(opened).toEqual([]);
   });
 
-  test("the viewer says Loading… and then draws the picture in half-blocks in the image's colours", async () => {
+  test("the viewer says Loading… and then draws the image in half-blocks in the image's colours", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     const top = await png(2, 2, (_x, y) => (y === 0 ? red : blue));
@@ -420,7 +420,11 @@ describe("the image viewer", () => {
 
     const startWith = (
       file: (slack: FakeSlack) => Record<string, unknown>,
-      options: { columns?: number; rows?: number } = {},
+      options: {
+        columns?: number;
+        rows?: number;
+        graphics?: { cellSize?: { width: number; height: number } };
+      } = {},
     ) =>
       start((slack) => [message("1600000010.000001", [file(slack)])], {
         ...options,
@@ -444,6 +448,16 @@ describe("the image viewer", () => {
       await waitFor(() => app!.slack.fileRequests.length > 0);
 
       expect(requested(app!.slack)).toEqual(["/files/F1/thumb_160"]);
+    });
+
+    test("half-blocks cover the viewer's cells by one and by two pixels, whatever the cell size", async () => {
+      await startWith((slack) => upload(slack, "F1", "a.png", [64, 160, 720]), {
+        graphics: { cellSize: { width: 8, height: 16 } },
+      });
+      await click(label("a.png"));
+      await waitFor(() => app!.slack.fileRequests.length > 0);
+
+      expect(requested(app!.slack)).toEqual(["/files/F1/thumb_64"]);
     });
 
     test("with no thumbnail big enough, the original is requested when it can be decoded", async () => {
@@ -518,6 +532,36 @@ describe("the image viewer", () => {
       );
       expect(outside.requests).toEqual([
         { path: "/moved.png", authorization: undefined },
+      ]);
+    });
+
+    test("once dropped it stays dropped: a redirect out of Slack and back gets no token on the way back", async () => {
+      outside = startOutsideHost();
+
+      const host = outside;
+
+      await start(twoImages, {
+        prepare: async (slack) => {
+          host.redirect("/away.png", slack.fileUrl("/files/F1/back"));
+          slack.serveFile(
+            "/files/F1/thumb_360",
+            () =>
+              new Response(null, {
+                status: 302,
+                headers: { location: host.url("/away.png") },
+              }),
+          );
+          slack.serveFile("/files/F1/back", await solidPng(4, 4, blue));
+        },
+      });
+      await click(label("first.png"));
+      await waitFor(() =>
+        app!.coloredScreen().some((row) => row.includes(foreground(blue))),
+      );
+
+      expect(app!.slack.fileRequests).toEqual([
+        { path: "/files/F1/thumb_360", authorization: "Bearer xoxp-test" },
+        { path: "/files/F1/back", authorization: undefined },
       ]);
     });
   });
@@ -644,7 +688,7 @@ describe("the image viewer", () => {
 
       await start(
         (slack) => {
-          host.redirect("/moved.png", slack.fileUrl("/files/R/picture"));
+          host.redirect("/moved.png", slack.fileUrl("/files/R/image"));
 
           return [
             message("1600000010.000001", [], {
@@ -654,7 +698,7 @@ describe("the image viewer", () => {
         },
         {
           prepare: async (slack) =>
-            slack.serveFile("/files/R/picture", await solidPng(4, 4, blue)),
+            slack.serveFile("/files/R/image", await solidPng(4, 4, blue)),
         },
       );
       await click(label("Moved"));
@@ -663,7 +707,7 @@ describe("the image viewer", () => {
       );
 
       expect(app!.slack.fileRequests).toEqual([
-        { path: "/files/R/picture", authorization: undefined },
+        { path: "/files/R/image", authorization: undefined },
       ]);
     });
 
@@ -709,34 +753,34 @@ describe("the image viewer", () => {
     expect(app!.slack.fileRequests).toHaveLength(1);
   });
 
-  const pictureWidth = () =>
+  const imageWidth = () =>
     Bun.stripANSI(
       app!.coloredScreen().find((row) => row.includes("▀")) ?? "",
     ).match(/▀+/)?.[0].length;
-  const pictureRows = () =>
+  const imageRows = () =>
     app!.coloredScreen().filter((row) => row.includes("▀")).length;
 
-  test("resizing redraws the picture at the new size without downloading again", async () => {
+  test("resizing redraws the image at the new size without downloading again", async () => {
     await startWithTwo();
     await click(label("first.png"));
-    await waitFor(() => pictureRows() > 0);
+    await waitFor(() => imageRows() > 0);
 
-    expect(pictureRows()).toBe(24);
+    expect(imageRows()).toBe(24);
 
     await app!.resize(60, 20);
-    await waitFor(() => pictureRows() === 14);
+    await waitFor(() => imageRows() === 14);
 
-    expect(pictureRows()).toBe(14);
+    expect(imageRows()).toBe(14);
     expect(app!.slack.fileRequests).toHaveLength(1);
   });
 
-  test("the picture is shaped for the cell size the app is given", async () => {
+  test("the image is shaped for the cell size the app is given", async () => {
     await startWithTwo();
     await click(label("first.png"));
-    await waitFor(() => pictureRows() > 0);
+    await waitFor(() => imageRows() > 0);
 
-    expect(pictureWidth()).toBe(48);
-    expect(pictureRows()).toBe(24);
+    expect(imageWidth()).toBe(48);
+    expect(imageRows()).toBe(24);
 
     await app!.stop();
     await start(twoImages, {
@@ -744,10 +788,10 @@ describe("the image viewer", () => {
       graphics: { cellSize: { width: 8, height: 8 } },
     });
     await click(label("first.png"));
-    await waitFor(() => pictureRows() > 0);
+    await waitFor(() => imageRows() > 0);
 
-    expect(pictureWidth()).toBe(24);
-    expect(pictureRows()).toBe(24);
+    expect(imageWidth()).toBe(24);
+    expect(imageRows()).toBe(24);
   });
 
   test("transparent pixels show the popup's background", async () => {
@@ -756,7 +800,7 @@ describe("the image viewer", () => {
         slack.serveFile("/files/F1/thumb_360", await solidPng(4, 4, [0, 0, 0, 0])),
     });
     await click(label("first.png"));
-    await waitFor(() => pictureRows() > 0);
+    await waitFor(() => imageRows() > 0);
 
     const [red_, green_, blue_] = [1, 3, 5].map((at) =>
       Number.parseInt(theme.popupBackground.slice(at, at + 2), 16),

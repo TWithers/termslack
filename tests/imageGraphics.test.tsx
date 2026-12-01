@@ -59,7 +59,7 @@ async function startRunning({
   imageCellSize,
   unknownImageCellSize,
   thumbnails,
-  picture,
+  image,
 }: {
   notifications?: "desktop" | "bell" | "off";
   env?: Record<string, string | undefined>;
@@ -68,9 +68,9 @@ async function startRunning({
   unknownImageCellSize?: string;
   thumbnails?: number[];
   /** What every download of the image serves. Default: a 200 by 100 red PNG. */
-  picture?: Uint8Array;
+  image?: Uint8Array;
 } = {}) {
-  const bytes = picture ?? (await solidPng(200, 100, [255, 0, 0]));
+  const bytes = image ?? (await solidPng(200, 100, [255, 0, 0]));
 
   harness = await startSessionHarness({
     prepare: async (slack) => {
@@ -296,7 +296,7 @@ test("a kitty answer leads to kitty graphics when the viewer opens, and delete o
   await quit(running);
 });
 
-test("the picture is sent once and placed in every frame inside its synchronized update, just before the end", async () => {
+test("the image is sent once and placed in every frame inside its synchronized update, just before the end", async () => {
   const running = await startRunning();
   const { terminal } = running;
 
@@ -369,9 +369,9 @@ test("an iTerm2 report leads to inline images drawn in each frame, sized in cell
   await quit(running);
 });
 
-test("the iTerm2 picture is encoded once at the box's pixel size, never the original", async () => {
+test("the iTerm2 image is encoded once at the box's pixel size, never the original", async () => {
   const big = await solidPng(3000, 1500, [0, 128, 255]);
-  const running = await startRunning({ picture: big });
+  const running = await startRunning({ image: big });
   const { terminal } = running;
 
   terminal.stdin.write(itermAnswer(16, 40) + da1);
@@ -495,6 +495,36 @@ test("with a known cell size the download covers the viewer in pixels, and witho
   await quit(without);
 });
 
+test("half-blocks download cells by one and by two pixels even when the cell size is known", async () => {
+  const running = await startRunning();
+
+  running.terminal.stdin.write(cellAnswer(10, 20) + da1);
+  await Bun.sleep(30);
+  await openViewer(running.terminal);
+  await waitFor(() => harness.slack.fileRequests.length > 0);
+
+  expect(harness.slack.fileRequests.map(({ path }) => path)).toEqual([
+    "/files/F1/thumb_64",
+  ]);
+
+  await quit(running);
+});
+
+test("iTerm2's inline images download the viewer's cells times the cell size in pixels", async () => {
+  const running = await startRunning();
+
+  running.terminal.stdin.write(itermAnswer(10, 20, 1) + da1);
+  await Bun.sleep(30);
+  await openViewer(running.terminal);
+  await waitFor(() => harness.slack.fileRequests.length > 0);
+
+  expect(harness.slack.fileRequests.map(({ path }) => path)).toEqual([
+    "/files/F1/thumb_720",
+  ]);
+
+  await quit(running);
+});
+
 const placedCells = (written: string) => {
   const place = [...written.matchAll(kittyPlaced)][0]!;
 
@@ -517,7 +547,7 @@ test("the fitted box follows the cell size: imageCellSize, else iTerm2's report 
   for (const [answers, imageCellSize] of sizes) {
     const running = await startRunning({
       imageCellSize,
-      picture: await solidPng(100, 100, [0, 255, 0]),
+      image: await solidPng(100, 100, [0, 255, 0]),
     });
 
     running.terminal.stdin.write(answers);
@@ -532,7 +562,7 @@ test("the fitted box follows the cell size: imageCellSize, else iTerm2's report 
   const ratio = ({ cols, rows }: { cols: number; rows: number }) =>
     cols / rows;
 
-  // A square picture: columns per row is the cell's height over its width.
+  // A square image: columns per row is the cell's height over its width.
   expect(ratio(shapes[0]!)).toBeCloseTo(2, 0);
   expect(ratio(shapes[1]!)).toBeCloseTo(2, 0);
   // 800x960 pixels over 100x30 cells: 8 by 32.
@@ -546,7 +576,7 @@ test("the fitted box follows the cell size: imageCellSize, else iTerm2's report 
 });
 
 test.each(["SIGINT", "SIGTERM"] as const)(
-  "%s with a kitty picture showing deletes it and runs the whole clean quit",
+  "%s with a kitty image showing deletes it and runs the whole clean quit",
   async (signal) => {
     const running = await startRunning();
     const { terminal, signals, finished } = running;
@@ -571,7 +601,7 @@ test.each(["SIGINT", "SIGTERM"] as const)(
 );
 
 test.each(["\x03"])(
-  "quitting with Ctrl+C (%j) with a kitty picture showing deletes it first",
+  "quitting with Ctrl+C (%j) with a kitty image showing deletes it first",
   async (key) => {
     const running = await startRunning();
     const { terminal, finished } = running;
@@ -591,7 +621,7 @@ test.each(["\x03"])(
   },
 );
 
-test("stepping to the next image deletes the kitty picture, and the swapping frame carries no old picture", async () => {
+test("stepping to the next image deletes the kitty image, and the swapping frame carries no old image", async () => {
   const running = await startRunning();
   const { terminal } = running;
 
@@ -615,7 +645,7 @@ test("stepping to the next image deletes the kitty picture, and the swapping fra
 
   const swapped = terminal.written().slice(before);
 
-  // Until the new picture is sent, nothing places the old one.
+  // Until the new image is sent, nothing places the old one.
   expect(swapped.slice(swapped.search(kittyDeleted))).not.toMatch(
     new RegExp(`a=p,i=${first},`),
   );

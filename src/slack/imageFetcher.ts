@@ -1,9 +1,10 @@
 import type { FileThumbnail } from "../session/events";
+import type { PixelSize } from "../pixelSize";
 
 /**
  * Where an image's bytes come from. An uploaded Slack file has Slack's own
  * thumbnails and original. An outside image (an app's Block Kit image, a link
- * preview's picture) has only its address, fetched as it is given and never
+ * preview's image) has only its address, fetched as it is given and never
  * with the user's token.
  */
 export type ImageSource =
@@ -19,9 +20,6 @@ export type ImageSource =
     }
   | { kind: "outside"; url: string };
 
-/** A size in pixels. */
-export type PixelSize = { width: number; height: number };
-
 /** The most an image may weigh, in bytes, to be downloaded. */
 export const maxImageBytes = 20 * 1024 * 1024;
 
@@ -35,7 +33,7 @@ const decodableTypes = new Set([
   "image/tiff",
 ]);
 
-/** Whether `thumbnail` can fill `covering` without being stretched: it is at least as wide, or at least as tall (the picture is fitted, so one side is enough). */
+/** Whether `thumbnail` can fill `covering` without being stretched: it is at least as wide, or at least as tall (the image is fitted, so one side is enough). */
 function covers(thumbnail: FileThumbnail, covering: PixelSize): boolean {
   return thumbnail.width >= covering.width || thumbnail.height >= covering.height;
 }
@@ -154,8 +152,9 @@ async function readLimited(response: Response): Promise<Uint8Array> {
 /**
  * Downloads images for the viewer. The user's `token` goes only to the hosts
  * `tokenGoesTo` allows, and only for Slack files: redirects are followed by
- * hand and the token is left off any hop to another host. An outside image
- * never gets the token, on any hop, even one that leads to a Slack host. The
+ * hand and the token is left off any hop to another host, and off every hop
+ * after that, even one back to Slack. An outside image never gets the token,
+ * on any hop, even one that leads to a Slack host. The
  * last 20 images opened are kept in memory (by address), and two requests for
  * one address share a download.
  */
@@ -178,19 +177,19 @@ export function createImageFetcher({
     mayCarryToken: boolean,
   ): Promise<Uint8Array> {
     let url = new URL(address);
+    let carriesToken = mayCarryToken;
 
     for (let hops = 0; hops <= maxRedirects; hops++) {
       if (url.protocol !== "https:" && url.protocol !== "http:") {
         throw new Error("Only web addresses can be fetched.");
       }
 
+      carriesToken = carriesToken && tokenGoesTo(url, apiUrl);
+
       const response = await fetchImpl(url, {
         redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
-        headers:
-          mayCarryToken && tokenGoesTo(url, apiUrl)
-            ? { Authorization: `Bearer ${token}` }
-            : {},
+        headers: carriesToken ? { Authorization: `Bearer ${token}` } : {},
       });
       const location = response.headers.get("location");
 

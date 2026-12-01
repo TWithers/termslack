@@ -1,19 +1,18 @@
 import { Jimp } from "jimp";
+import type { PixelSize } from "../pixelSize";
 
 /** A decoded image, ready to be scaled and drawn. */
-export type Picture = {
+export type DecodedImage = {
   width: number;
   height: number;
   image: Awaited<ReturnType<typeof Jimp.read>>;
 };
 
 /** What a terminal cell measures in pixels; only the proportion matters. Cells are taken as 1:2 when the terminal doesn't say. */
-export type CellSize = { width: number; height: number };
-
-export const defaultCellSize: CellSize = { width: 1, height: 2 };
+export const defaultCellSize: PixelSize = { width: 1, height: 2 };
 
 /** Decodes an image (PNG, JPEG, GIF, BMP or TIFF). Rejects bytes that aren't one. */
-export async function decodePicture(bytes: Uint8Array): Promise<Picture> {
+export async function decodeImage(bytes: Uint8Array): Promise<DecodedImage> {
   const image = await Jimp.read(Buffer.from(bytes));
 
   return { width: image.width, height: image.height, image };
@@ -30,7 +29,7 @@ export function fitImage(
   box: CellBox,
   width: number,
   height: number,
-  cell: CellSize = defaultCellSize,
+  cell: PixelSize = defaultCellSize,
 ): CellBox {
   const scale = Math.min(
     (box.cols * cell.width) / width,
@@ -55,17 +54,17 @@ export type HalfBlockRun = {
 const hex = (value: number) => value.toString(16).padStart(2, "0");
 
 /**
- * The picture scaled to `cols` by `rows` cells and drawn as rows of runs:
- * every cell is a `▀` showing two pixels, so the picture is `cols` by twice
+ * The image scaled to `cols` by `rows` cells and drawn as rows of runs:
+ * every cell is a `▀` showing two pixels, so the image is `cols` by twice
  * `rows` pixels. Pixels that are mostly transparent show `background`.
  * Neighbouring cells of one colour pair share a run.
  */
 export function halfBlockRows(
-  picture: Picture,
+  decoded: DecodedImage,
   { cols, rows }: CellBox,
   background: string,
 ): HalfBlockRun[][] {
-  const { data } = picture.image
+  const { data } = decoded.image
     .clone()
     .resize({ w: cols, h: rows * 2 }).bitmap;
   const pixel = (x: number, y: number) => {

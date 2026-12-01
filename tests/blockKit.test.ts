@@ -100,8 +100,7 @@ describe("Block Kit layout blocks", () => {
         kind: "image",
         name: "A cat",
         address: "https://example.com/i.png",
-        width: 640,
-        height: 480,
+        size: { width: 640, height: 480 },
       },
       { kind: "image", name: "Only title", address: "https://example.com/j.png" },
     ]);

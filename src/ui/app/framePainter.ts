@@ -1,3 +1,4 @@
+import type { PixelSize } from "../../pixelSize";
 import type { CellBox } from "../halfBlocks";
 
 const endSynchronizedUpdate = "\x1b[?2026l";
@@ -9,18 +10,18 @@ const moveTo = (row: number, col: number) => `\x1b[${row + 1};${col + 1}H`;
 export type CellArea = CellBox & { col: number; row: number };
 
 /**
- * Draws kitty and iTerm2 pictures in step with Ink's frames. Ink rewrites
- * every line of a changed frame, which erases a picture, so the picture is
- * written again in the same synchronized update, just before its end; a
- * picture written after the frame flickers. What to draw is registered with
+ * Draws kitty and iTerm2 images in step with Ink's frames. Ink rewrites
+ * every line of a changed frame, which erases an image, so the image is
+ * written again in the same synchronized update, just before its end; an
+ * image written after the frame flickers. What to draw is registered with
  * `draw` (from a layout effect, so the frame that closes or swaps the viewer
  * is written without it).
  */
 export type FramePainter = {
-  /** The terminal's output as Ink should be given it: the same stream, but the picture is written before each frame's synchronized update ends. */
+  /** The terminal's output as Ink should be given it: the same stream, but the image is written before each frame's synchronized update ends, wherever in a write that marker is. */
   stdout: NodeJS.WriteStream;
   /** What to write into every frame from now on, and once straight away since an unchanged frame isn't rewritten; undefined stops drawing. */
-  draw(picture: (() => string) | undefined): void;
+  draw(image: (() => string) | undefined): void;
   /** Sends a PNG to a kitty terminal under a new id, without showing it, and returns the id. */
   sendKitty(png: Buffer): number;
   /** Removes a kitty image sent by `sendKitty`, with its data. */
@@ -30,16 +31,19 @@ export type FramePainter = {
 };
 
 export function createFramePainter(output: NodeJS.WriteStream): FramePainter {
-  let picture: (() => string) | undefined;
+  let image: (() => string) | undefined;
   let lastId = 0;
   const sent = new Set<number>();
 
   const write = (chunk: unknown, ...rest: unknown[]) => {
-    if (picture && chunk === endSynchronizedUpdate) {
-      output.write(picture());
-    }
+    const end =
+      typeof chunk === "string" ? chunk.lastIndexOf(endSynchronizedUpdate) : -1;
+    const written =
+      image && typeof chunk === "string" && end >= 0
+        ? chunk.slice(0, end) + image() + chunk.slice(end)
+        : chunk;
 
-    return (output.write as (...args: unknown[]) => boolean)(chunk, ...rest);
+    return (output.write as (...args: unknown[]) => boolean)(written, ...rest);
   };
 
   return {
@@ -55,7 +59,7 @@ export function createFramePainter(output: NodeJS.WriteStream): FramePainter {
       },
     }),
     draw(next) {
-      picture = next;
+      image = next;
 
       if (next) {
         output.write(next());
@@ -92,7 +96,7 @@ export function fitInArea(
   area: CellArea,
   width: number,
   height: number,
-  cell: { width: number; height: number },
+  cell: PixelSize,
 ): CellArea {
   const scale = Math.min(
     (area.cols * cell.width) / width,

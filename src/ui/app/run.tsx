@@ -1,10 +1,6 @@
 import { render, type RenderOptions } from "ink";
 import { App, type AppProps } from "./App";
-import {
-  chooseNotifierKind,
-  createDesktopNotifier,
-  noDesktopNotificationsNotice,
-} from "./desktopNotifications";
+import { startDesktopNotifier, type DesktopNotifier } from "./desktopNotifications";
 import {
   createMouseSource,
   mouseReportingOff,
@@ -12,12 +8,11 @@ import {
 } from "./mouse";
 import type { NotificationLevel } from "../../config/config";
 import { createFramePainter } from "./framePainter";
-import { chooseCellSize, chooseProtocol, type TerminalGraphics } from "./graphics";
-import type { CellSize } from "../halfBlocks";
-import { createNotice } from "./notice";
+import { graphicsFrom, type TerminalGraphics } from "./graphics";
+import type { PixelSize } from "../../pixelSize";
+import { createNotice, startupNotices } from "./notice";
 import { createNotificationActions } from "./notificationActions";
 import { createTerminalProbe, terminalProbe } from "./terminalAnswers";
-import { applyTheme, defaultThemeName } from "../theme";
 import {
   focusReportingOff,
   focusReportingOn,
@@ -60,7 +55,7 @@ export type RunOptions = Pick<RenderOptions, "stdout" | "stdin"> & {
   /** A configured `notifications` value that is no level, named once in the status line. */
   unknownNotifications?: string;
   /** The size of a terminal cell in pixels, from the config's `imageCellSize`; it replaces what the terminal reports. Default: the terminal's own report. */
-  imageCellSize?: CellSize;
+  imageCellSize?: PixelSize;
   /** A configured `imageCellSize` that is no size, named once in the status line. */
   unknownImageCellSize?: string;
   /** Rings the bell. Default: writes the bell character to stdout. */
@@ -100,7 +95,7 @@ export async function runApp(
   const painter = createFramePainter(stdout as NodeJS.WriteStream);
   const mouse = createMouseSource();
   const notificationActions = createNotificationActions();
-  let notifier: ReturnType<typeof createDesktopNotifier>;
+  let notifier: DesktopNotifier | undefined;
   let probe: ReturnType<typeof createTerminalProbe> | undefined;
   const stdin = withoutFocusReports(
     streams.stdin ?? process.stdin,
@@ -133,29 +128,16 @@ export async function runApp(
   );
   const notice = createNotice();
 
-  if (themeName !== undefined && !applyTheme(themeName)) {
-    applyTheme(defaultThemeName);
-    notice.set(
-      `Unknown theme "${themeName}", using ${defaultThemeName}. See docs/guide.md for the names.`,
-    );
-  }
-
-  if (unknownNotifications !== undefined) {
-    notice.set(
-      `Unknown notifications "${unknownNotifications}", using desktop. Use "desktop", "bell" or "off".`,
-    );
-  }
-
-  if (unknownImageCellSize !== undefined) {
-    notice.set(
-      `Unknown imageCellSize "${unknownImageCellSize}", ignoring it. Use the cell's width and height in pixels, like "8x21".`,
-    );
-  }
+  startupNotices(notice, {
+    themeName,
+    unknownNotifications,
+    unknownImageCellSize,
+  });
 
   const ringTheBell = ring ?? (() => void stdout.write(ringBell));
   const hasTerminal = (stdout as { isTTY?: boolean }).isTTY === true;
   const desktopWanted = notifications === "desktop" && hasTerminal;
-  const pictures = (graphics: TerminalGraphics) => (
+  const appWith = (graphics: TerminalGraphics) => (
     <App
       {...props}
       notice={notice}
@@ -170,43 +152,30 @@ export async function runApp(
     // rendering it again with the `graphics` it describes.
     probe = createTerminalProbe(probeTimeoutMs, (result) => {
       instance.rerender(
-        pictures({
-          painter,
-          cellSize: chooseCellSize(
-            result,
-            stdout as { columns?: number; rows?: number },
+        appWith(
+          graphicsFrom(result, {
+            painter,
+            stdout: stdout as { columns?: number; rows?: number },
             imageCellSize,
-          ),
-          protocol: chooseProtocol(result, env.TERM_PROGRAM),
-        }),
+            termProgram: env.TERM_PROGRAM,
+          }),
+        ),
       );
 
-      if (!desktopWanted) {
-        return;
-      }
-
-      notifier = createDesktopNotifier(
-        chooseNotifierKind({
-          name: result.name,
-          osc99: result.osc99,
+      if (desktopWanted) {
+        notifier = startDesktopNotifier(result, {
+          session: props.session,
+          stdout,
           termProgram: env.TERM_PROGRAM,
-        }),
-        props.session,
-        (bytes) => void stdout.write(bytes),
-      );
-
-      if (!notifier) {
-        notice.set(noDesktopNotificationsNotice);
-
-        return;
+          notice,
+          notificationActions,
+        });
       }
-
-      notificationActions.useDismisser(notifier.dismiss);
     });
   }
 
   const instance = render(
-    pictures(
+    appWith(
       hasTerminal
         ? { painter, probing: true }
         : { cellSize: imageCellSize },

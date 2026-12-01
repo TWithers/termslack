@@ -1,3 +1,4 @@
+import type { PixelSize } from "../pixelSize";
 import { readToml, writeTextAtomic } from "./files";
 import { configFile } from "./paths";
 
@@ -140,7 +141,7 @@ const imageCellSizeText = /^(\d+)\s*[x×]\s*(\d+)$/i;
  * line can name it.
  */
 export function imageCellSize(configured: unknown): {
-  cell?: { width: number; height: number };
+  cell?: PixelSize;
   unknown?: string;
 } {
   if (configured === undefined) {

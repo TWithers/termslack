@@ -1,3 +1,4 @@
+import type { ImageSource } from "../slack/imageFetcher";
 import type { MessageContent, MessageFile } from "./events";
 import type { SpanAction } from "./content";
 
@@ -28,12 +29,26 @@ export function fileAction(file: MessageFile): SpanAction | undefined {
   return url === undefined ? undefined : { url };
 }
 
+/** A file the viewer can show: it has an id to tell it from the message's other images. */
+export type ImageFile = MessageFile & { id: string };
+
 /** Whether a file is an image the viewer can show: Slack made thumbnails of it, and it isn't deleted, hidden or partly described. */
-export function isImageFile(file: MessageFile): boolean {
+export function isImageFile(file: MessageFile): file is ImageFile {
   return (
     file.id !== undefined &&
     file.thumbnails.length > 0 &&
     !file.isUnavailable &&
     !file.isPartial
   );
+}
+
+/** What to download to show an image file: Slack's thumbnails, and its original behind the login. */
+export function imageSourceOf(file: ImageFile): ImageSource {
+  return {
+    kind: "slackFile",
+    thumbnails: file.thumbnails,
+    originalUrl: file.privateUrl,
+    mimeType: file.mimeType,
+    size: file.size,
+  };
 }

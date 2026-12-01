@@ -1,3 +1,4 @@
+import type { PixelSize } from "../pixelSize";
 import type { MessageSegment } from "./messageText";
 
 /** Which text styles apply to a stretch of text. Absent flags are off. */
@@ -63,15 +64,14 @@ export type ContentBlock<Inline = Span> =
    * An image of the message (a Block Kit image block, an attachment's image or
    * thumbnail): drawn as a viewer label named `name`, never as its address.
    * `inline` is its plain-text form, for notifications, the event log and
-   * `--history`. `width` and `height` are in pixels, when Slack gave them.
+   * `--history`. `size` is in pixels, when Slack gave it.
    */
   | {
       kind: "image";
       inline: Inline[];
       name: string;
       address: string;
-      width?: number;
-      height?: number;
+      size?: PixelSize;
     }
   | { kind: "divider" }
   /** Title/value pairs: attachment fields and Block Kit section fields. */

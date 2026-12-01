@@ -1,13 +1,13 @@
 import { Box, Text } from "ink";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PixelSize } from "../../pixelSize";
 import { keyVariants } from "../borderLabels";
 import {
   defaultCellSize,
   fitImage,
   halfBlockRows,
   type CellBox,
-  type CellSize,
-  type Picture,
+  type DecodedImage,
 } from "../halfBlocks";
 import { theme } from "../theme";
 import { TitledBox } from "../TitledBox";
@@ -18,9 +18,13 @@ import {
   kittyPlace,
   type FramePainter,
 } from "./framePainter";
-import type { GraphicsProtocol, TerminalGraphics } from "./graphics";
+import {
+  drawnProtocol,
+  type GraphicsProtocol,
+  type TerminalGraphics,
+} from "./graphics";
 import { borderSize } from "./paneLayout";
-import { encodePng } from "./pictureEncoding";
+import { encodePng } from "./imageEncoding";
 import type { ImageViewerPopup } from "./useImageViewer";
 
 /** Cells left clear around the viewer on every side. */
@@ -38,7 +42,7 @@ export function imageViewerFrame(columns: number, rows: number): Rect {
   };
 }
 
-/** The cells inside the viewer's border, which the picture is fitted to. */
+/** The cells inside the viewer's border, which the image is fitted to. */
 export function imageViewerInner(columns: number, rows: number): CellBox {
   const { width, height } = imageViewerFrame(columns, rows);
 
@@ -53,7 +57,7 @@ const lowResolutionNote = "low-resolution preview";
 /**
  * What the keys do while the viewer is open, for its bottom border: the
  * position and the arrows only with several images, and (when
- * `lowResolution`) the note that the picture is made of half-blocks. Longest
+ * `lowResolution`) the note that the image is made of half-blocks. Longest
  * first; the note goes before any key.
  */
 export function imageViewerKeyHints(
@@ -76,10 +80,10 @@ export function imageViewerKeyHints(
 
 /**
  * The image viewer over the panes: a titled box with the image's name on its
- * top border, its keys on the bottom one, and inside it the picture, centred
+ * top border, its keys on the bottom one, and inside it the image, centred
  * and kept in proportion for the cells `graphics` says the terminal has: in
- * half-blocks, or drawn by the terminal itself (see `PaintedPicture`) when
- * `graphics` has a protocol and a painter; "Loading…" until the picture is
+ * half-blocks, or drawn by the terminal itself (see `PaintedImage`) when
+ * `graphics` has a protocol and a painter; "Loading…" until the image is
  * ready, or why there is none.
  */
 export function ImageViewer({
@@ -94,20 +98,20 @@ export function ImageViewer({
   graphics?: TerminalGraphics;
 }) {
   const cell = graphics?.cellSize ?? defaultCellSize;
-  const protocol = graphics?.painter ? graphics.protocol : undefined;
+  const protocol = drawnProtocol(graphics);
   const { top, left, width, height: boxHeight } = imageViewerFrame(columns, height);
   const inner = imageViewerInner(columns, height);
-  const { image, picture, failed } = viewer;
+  const { image, decoded, failed } = viewer;
   const drawn = useMemo(
     () =>
-      picture && !protocol
+      decoded && !protocol
         ? halfBlockRows(
-            picture,
-            fitImage(inner, picture.width, picture.height, cell),
+            decoded,
+            fitImage(inner, decoded.width, decoded.height, cell),
             theme.popupBackground,
           )
         : [],
-    [picture, protocol, inner.cols, inner.rows, cell.width, cell.height],
+    [decoded, protocol, inner.cols, inner.rows, cell.width, cell.height],
   );
 
   return (
@@ -150,9 +154,9 @@ export function ImageViewer({
               Press o to open it in the browser.
             </Text>
           </>
-        ) : picture && protocol && graphics?.painter ? (
-          <PaintedPicture
-            picture={picture}
+        ) : decoded && protocol && graphics?.painter ? (
+          <PaintedImage
+            decoded={decoded}
             protocol={protocol}
             painter={graphics.painter}
             area={{
@@ -163,7 +167,7 @@ export function ImageViewer({
             }}
             cell={graphics.cellSize}
           />
-        ) : picture ? (
+        ) : decoded ? (
           <Box flexDirection="column" flexShrink={0}>
             {drawn.map((runs, row) => (
               <Text key={row}>
@@ -187,62 +191,62 @@ export function ImageViewer({
   );
 }
 
-/** What a cell measures in pixels when the terminal didn't say, for sizing the picture sent to an iTerm2 terminal. */
-const assumedPixelCell: CellSize = { width: 10, height: 20 };
+/** What a cell measures in pixels when the terminal didn't say, for sizing the image sent to an iTerm2 terminal. */
+const assumedPixelCell: PixelSize = { width: 10, height: 20 };
 
-type Encoded = { picture: Picture; key: string; png: Buffer };
+type EncodedImage = { decoded: DecodedImage; key: string; png: Buffer };
 
 /**
- * Leaves the picture's place empty and has the terminal draw it there, by
- * `protocol`. The PNG is made once, then kept: for kitty the whole picture
+ * Leaves the image's place empty and has the terminal draw it there, by
+ * `protocol`. The PNG is made once, then kept: for kitty the whole image
  * (sent once, then placed by cells, and deleted when it goes), for iTerm2 the
- * picture scaled to the box it fills in pixels, which is sent again in every
+ * image scaled to the box it fills in pixels, which is sent again in every
  * frame and so must be small. What to draw is registered from layout
  * effects, whose cleanups run before Ink writes the frame that closes or
  * swaps the viewer; a passive effect would clean up after that frame had
- * drawn the old picture again.
+ * drawn the old image again.
  */
-function PaintedPicture({
-  picture,
+function PaintedImage({
+  decoded,
   protocol,
   painter,
   area,
   cell,
 }: {
-  picture: Picture;
+  decoded: DecodedImage;
   protocol: GraphicsProtocol;
   painter: FramePainter;
   area: CellBox & { col: number; row: number };
-  cell: CellSize | undefined;
+  cell: PixelSize | undefined;
 }) {
   const shape = cell ?? defaultCellSize;
   const pixels = cell ?? assumedPixelCell;
-  const fitted = fitInArea(area, picture.width, picture.height, shape);
+  const fitted = fitInArea(area, decoded.width, decoded.height, shape);
   const boxPixels = {
     width: fitted.cols * pixels.width,
     height: fitted.rows * pixels.height,
   };
   const key =
     protocol === "kitty" ? "kitty" : `iterm2:${boxPixels.width}x${boxPixels.height}`;
-  const [encoded, setEncoded] = useState<Encoded>();
+  const [encoded, setEncoded] = useState<EncodedImage>();
   const ready =
-    encoded?.picture === picture && encoded.key === key ? encoded : undefined;
+    encoded?.decoded === decoded && encoded.key === key ? encoded : undefined;
   const kittyId = useRef<number>(0);
 
   useEffect(() => {
     let current = true;
 
-    encodePng(picture, protocol === "iterm2" ? boxPixels : undefined)
-      .then((png) => current && setEncoded({ picture, key, png }))
+    encodePng(decoded, protocol === "iterm2" ? boxPixels : undefined)
+      .then((png) => current && setEncoded({ decoded, key, png }))
       .catch(() => {
-        // The picture was already decoded, so this shouldn't happen; if it
+        // The image was already decoded, so this shouldn't happen; if it
         // does, nothing is drawn rather than the rejection going unhandled.
       });
 
     return () => {
       current = false;
     };
-  }, [picture, key]);
+  }, [decoded, key]);
 
   useLayoutEffect(() => {
     if (protocol !== "kitty" || !ready) {

@@ -101,7 +101,7 @@ import {
   paneKeyHints,
   resolveFocus,
 } from "./focus";
-import type { TerminalGraphics } from "./graphics";
+import { drawnProtocol, type TerminalGraphics } from "./graphics";
 import { useInputKeys } from "./useInputKeys";
 import { type Notice, useNotice } from "./notice";
 import { useThreadPane } from "./useThreadPane";
@@ -136,7 +136,7 @@ export type AppProps = {
   openUrl?: (url: string) => void;
   /** Puts a message's text on the system clipboard. Default: writes the OSC 52 sequence to the terminal. */
   copyToClipboard?: (text: string) => void;
-  /** What the terminal can do with pictures. Default: the image viewer draws half-blocks for cells of 1:2. */
+  /** What the terminal can do with images. Default: the image viewer draws half-blocks for cells of 1:2. */
   graphics?: TerminalGraphics;
 };
 
@@ -318,6 +318,7 @@ export function App({
     saveTheme,
     report: showStatus,
     cellSize: graphics?.cellSize,
+    protocol: drawnProtocol(graphics),
     probing: graphics?.probing === true,
     openAddress,
   });

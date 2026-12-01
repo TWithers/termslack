@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { MessageImage } from "../../session/messageImages";
 import { messageImages } from "../../session/messageImages";
 import type { WorkspaceSession } from "../../session/workspaceSession";
-import { decodePicture, type CellSize, type Picture } from "../halfBlocks";
+import type { PixelSize } from "../../pixelSize";
+import { decodeImage, type DecodedImage } from "../halfBlocks";
+import type { GraphicsProtocol } from "./graphics";
 import { imageViewerInner } from "./ImageViewer";
 import { pressed, type KeyPress } from "./shortcuts";
 import { messageGoneText } from "./statusTexts";
@@ -14,8 +16,8 @@ type Viewing = {
   image: MessageImage;
 };
 
-/** How the image showing is getting on: a picture, or a failure; neither while it loads. */
-type Loaded = { key: string; picture?: Picture; failed?: true };
+/** How the image showing is getting on: its decoded pixels, or a failure; neither while it loads. */
+type LoadedImage = { key: string; decoded?: DecodedImage; failed?: true };
 
 const imageGoneText = "That image was removed.";
 
@@ -23,11 +25,12 @@ const viewingKey = ({ conversationId, ts, image }: Viewing) =>
   `${conversationId}:${ts}:${image.id}`;
 
 /**
- * The image viewer: a popup showing one picture of a message, with the
+ * The image viewer: a popup showing one image of a message, with the
  * others a key away. It looks the message's images up again on every render
  * (`messageImages`) and downloads the one showing when it opens or steps to
- * it; a resize redraws the picture it has. `cell` is the cell size in
- * pixels, which decides how much of the picture a download must cover; while
+ * it; a resize redraws the image it has. `cell` is the cell size in
+ * pixels and `protocol` what draws the image (half-blocks when none), which
+ * together decide how much of the image a download must cover; while
  * the terminal is still being `probing` for it nothing is downloaded.
  * `openAddress` opens the image's page in the browser, as `o` does. When the
  * message is deleted, or an edit removes the image showing, the viewer closes
@@ -38,6 +41,7 @@ export function useImageViewer({
   columns,
   rows,
   cell,
+  protocol,
   probing = false,
   openAddress,
   report,
@@ -45,13 +49,14 @@ export function useImageViewer({
   session: WorkspaceSession;
   columns: number;
   rows: number;
-  cell: CellSize;
+  cell: PixelSize;
+  protocol?: GraphicsProtocol;
   probing?: boolean;
   openAddress(address: string | undefined): void;
   report(message: string | undefined): void;
 }) {
   const [viewing, setViewing] = useState<Viewing>();
-  const [loaded, setLoaded] = useState<Loaded>();
+  const [loaded, setLoaded] = useState<LoadedImage>();
   const key = viewing && viewingKey(viewing);
   const message = viewing && session.message(viewing.conversationId, viewing.ts);
   const isMessageGone = viewing !== undefined && (!message || message.isDeleted);
@@ -75,16 +80,18 @@ export function useImageViewer({
 
     let current = true;
     const inner = imageViewerInner(columns, rows);
-    const covering = {
-      width: inner.cols * cell.width,
-      height: inner.rows * cell.height,
-    };
+    const covering = protocol
+      ? {
+          width: inner.cols * cell.width,
+          height: inner.rows * cell.height,
+        }
+      : { width: inner.cols, height: 2 * inner.rows };
 
     session
       .fetchImage(viewing.image.source, covering)
-      .then(decodePicture)
+      .then(decodeImage)
       .then(
-        (picture) => current && setLoaded({ key, picture }),
+        (decoded) => current && setLoaded({ key, decoded }),
         () => current && setLoaded({ key, failed: true }),
       );
 
@@ -115,7 +122,7 @@ export function useImageViewer({
     /** Where it is among the message's images, from 1, and how many there are. */
     position: Math.max(0, index) + 1,
     count: Math.max(1, images.length),
-    picture: here?.picture,
+    decoded: here?.decoded,
     failed: here?.failed === true,
     /** Opens the viewer on an image of a message, the first one without `imageId`; does nothing when there is none. */
     open(conversationId: string, ts: string, imageId?: string) {

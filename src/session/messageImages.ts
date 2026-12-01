@@ -1,9 +1,9 @@
 import type { ContentBlock } from "./content";
 import type { ImageSource } from "../slack/imageFetcher";
 import type { MessageContent } from "./events";
-import { fileName, isImageFile } from "./messageFiles";
+import { fileName, imageSourceOf, isImageFile } from "./messageFiles";
 
-/** One picture of a message that the image viewer can show. */
+/** One image of a message that the image viewer can show. */
 export type MessageImage = {
   /** Tells the message's images apart: the file's id, or the address of an outside image. */
   id: string;
@@ -50,15 +50,9 @@ export function messageImages(
     isImageFile(file)
       ? [
           {
-            id: file.id!,
+            id: file.id,
             name: fileName(file),
-            source: {
-              kind: "slackFile",
-              thumbnails: file.thumbnails,
-              originalUrl: file.privateUrl,
-              mimeType: file.mimeType,
-              size: file.size,
-            },
+            source: imageSourceOf(file),
             address: file.permalink,
           },
         ]

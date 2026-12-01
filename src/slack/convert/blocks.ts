@@ -1,3 +1,4 @@
+import type { PixelSize } from "../../pixelSize";
 import type {
   ContentBlock,
   ContentField,
@@ -184,15 +185,15 @@ function link(url: string, label?: string): string {
 
 const imageFallbackName = "Image";
 
-/** `{ width, height }` when both are positive numbers, else nothing. */
+/** `{ size }` when both are positive numbers, else nothing. */
 function pixelSize(
   width: unknown,
   height: unknown,
-): { width?: number; height?: number } {
+): { size?: PixelSize } {
   const w = positiveNumber(width);
   const h = positiveNumber(height);
 
-  return w && h ? { width: w, height: h } : {};
+  return w && h ? { size: { width: w, height: h } } : {};
 }
 
 /** A Block Kit text object as display blocks: `mrkdwn` is formatted, `plain_text` is taken as typed. */
